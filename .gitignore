@@ -2,6 +2,7 @@ Archive/
 Builds/
 Installers/
 Releases/
+Dev/dist/
 Dev/docs/*/
 Dev/data/
 .agents/
