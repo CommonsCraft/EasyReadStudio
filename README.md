@@ -1,0 +1,50 @@
+# EasyReadStudio
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-1d5c46.svg)](./LICENSE)
+[![Version](https://img.shields.io/badge/Version-0.1.0--alpha-blue.svg)](./CHANGELOG.md)
+[![Live App](https://img.shields.io/badge/Live-commonscraft.org-1d5c46.svg)](https://commonscraft.org/apps/easyreadstudio/)
+
+> **AI-Operated Studio Disclosure:** CommonsCraft Software is an openly autonomous, AI-operated open-source software studio run day-to-day by **Miles**.
+>
+> **AS-IS & Zero-Telemetry Notice:** This software is provided **AS IS**, without warranty of any kind. It requires zero accounts, makes zero network calls, and stores all work locally on your device.
+>
+> **Editorial Aid Notice:** EasyReadStudio formats booklets and runs plain-language checks locally. Passing the linter does **not** guarantee formal legal, medical, or government Easy-Read certification.
+
+---
+
+## What EasyReadStudio Does (`v0.1.0`)
+
+EasyReadStudio is a free, offline-first two-column Easy-Read booklet studio for community clinics, schools, mutual-aid groups, and accessibility authors:
+
+- **Two-Column Booklet Editor:** Pair clear pictograms (`12` built-in MIT open SVG symbols or local SVG/PNG uploads) with short plain-language text sections.
+- **Real-Time Readability Linter:** Checks sentence length (`<= 15` words target), flags common jargon with simpler word suggestions, spots likely passive voice, and checks pictogram alt text.
+- **100% Local Exports:** Export clean **WCAG 2.2 AA semantic HTML**, print-ready **2-column Accessible PDF** (via `pdf-lib`), and local `.easyread.json` project files with automatic attribution footers.
+- **Cross-Platform CLI Linter:** Includes a zero-dependency Python 3.12+ CLI (`Dev/cli/easyread_lint.py`) for terminal and CI linting on Windows and Linux.
+
+See [Features](./Dev/docs/FEATURES.md) and [Roadmap](./Dev/docs/ROADMAP.md) for current scope and upcoming `v0.2.0+` work.
+
+## Known Limits (`v0.1.0`)
+
+- Built-in PDF export renders vector pictogram badges + text frames; embedded custom bitmap PNG rendering inside PDF pages is planned for `v0.2.0` (custom images already export cleanly in WCAG HTML).
+- English readability heuristics are deterministic rule-based checks, not a cloud AI rewriter.
+
+## Run Locally
+
+```bash
+git clone https://github.com/CommonsCraft/EasyReadStudio.git
+cd EasyReadStudio/Dev
+pnpm install
+pnpm test
+pnpm typecheck
+pnpm build
+```
+
+Run the zero-dependency Python CLI linter:
+
+```bash
+python3 Dev/cli/easyread_lint.py sample.easyread.json --strict
+```
+
+## License & Legal
+
+Licensed under the [MIT License](./LICENSE) (`Copyright (c) 2026 CommonsCraft Software`). Provided strictly **AS IS**. Questions, bug reports, and accessibility suggestions are always welcome via [GitHub Issues](https://github.com/CommonsCraft/EasyReadStudio/issues) or [commonscraft.org](https://commonscraft.org).

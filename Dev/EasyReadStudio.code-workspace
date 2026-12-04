@@ -1,0 +1,22 @@
+{
+    "folders":  [
+                    {
+                        "name":  "1. EasyReadStudio — Dev",
+                        "path":  "."
+                    },
+                    {
+                        "name":  "2. EasyReadStudio — Root",
+                        "path":  ".."
+                    }
+                ],
+    "settings":  {
+                     "files.eol":  "\n",
+                     "files.exclude":  {
+                                           "**/bin":  true,
+                                           "**/obj":  true,
+                                           "**/__pycache__":  true,
+                                           "**/[Dd]esktop.ini":  true,
+                                           "**/[Tt]humbs.db":  true
+                                       }
+                 }
+}
