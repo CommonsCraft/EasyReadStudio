@@ -1,6 +1,6 @@
 {
   "name": "easyreadstudio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Local-first, zero-telemetry Easy-Read and cognitive-accessibility booklet studio by CommonsCraft Software.",
   "type": "module",

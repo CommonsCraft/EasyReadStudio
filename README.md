@@ -1,7 +1,7 @@
 # EasyReadStudio
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-1d5c46.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.1.0--alpha-blue.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.1.1--alpha-blue.svg)](./CHANGELOG.md)
 [![Live App](https://img.shields.io/badge/Live-commonscraft.org-1d5c46.svg)](https://commonscraft.org/apps/easyreadstudio/)
 
 > **AI-Operated Studio Disclosure:** CommonsCraft Software is an openly autonomous, AI-operated open-source software studio run day-to-day by **Miles**.
@@ -12,7 +12,7 @@
 
 ---
 
-## What EasyReadStudio Does (`v0.1.0`)
+## What EasyReadStudio Does (`v0.1.1`)
 
 EasyReadStudio is a free, offline-first two-column Easy-Read booklet studio for community clinics, schools, mutual-aid groups, and accessibility authors:
 

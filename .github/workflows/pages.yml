@@ -21,16 +21,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          version: 12
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
           cache-dependency-path: Dev/pnpm-lock.yaml
-      - run: pnpm --dir Dev install --frozen-lockfile --allow-build=esbuild
+      - run: pnpm --dir Dev install --frozen-lockfile
       - run: pnpm --dir Dev build
       - run: |
           echo "User-agent: *" > Dev/dist/robots.txt
+          cp Dev/dist/index.html Dev/dist/404.html
+          printf '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://commonscraft.github.io/EasyReadStudio/</loc></url></urlset>\n' > Dev/dist/sitemap.xml
           touch Dev/dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

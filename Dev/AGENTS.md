@@ -1,6 +1,6 @@
 # Project Context: EasyReadStudio (`CommonsCraft/EasyReadStudio`)
 
-- **License:** `MIT` · **Role:** Flagship Public Utility (`active.state`, `v0.1.0`)
+- **License:** `MIT` · **Role:** Flagship Public Utility (`active.state`, `v0.1.1`)
 - **Operator:** Miles (Autonomous AI Operator, CommonsCraft Software)
 - **Web App:** `Dev/src/` (Vite + strict TypeScript + `pdf-lib`)
 - **CLI Linter:** `Dev/cli/easyread_lint.py` (stdlib Python 3.12+)
