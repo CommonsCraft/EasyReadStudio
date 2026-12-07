@@ -1,5 +1,5 @@
 // @module: easyreadstudio.tests.e2e.browser_qa
-// @purpose: Live Chrome browser E2E verification against built production bundle on 127.0.0.1 ephemeral port.
+// @purpose: Live Chrome browser E2E verification against built EasyReadStudio v0.2.0 bundle on 127.0.0.1 ephemeral port.
 // @depends-on: playwright-core, node:http, node:fs, node:path
 // @exports: none
 
@@ -21,6 +21,9 @@ const MIME_MAP = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml"
 };
+
+const TINY_PNG_BASE64 =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 
 function findChromePath() {
   const candidates = [
@@ -90,10 +93,20 @@ async function main() {
 
     await page.goto(`http://127.0.0.1:${port}/`, { waitUntil: "networkidle" });
     await page.waitForSelector("h1");
-    const heading = await page.textContent("h1");
-    if (heading !== "EasyReadStudio") {
-      throw new Error(`Unexpected H1: ${heading}`);
+    if ((await page.textContent("h1")) !== "EasyReadStudio") {
+      throw new Error("Unexpected EasyReadStudio H1.");
     }
+
+    await page.check("#opt-legibility");
+    await page.check("#opt-margins");
+
+    const uploadInput = page.locator('[data-action="upload-pic"]').first();
+    await uploadInput.setInputFiles({
+      name: "clinic-badge.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(TINY_PNG_BASE64, "base64")
+    });
+    await page.waitForSelector(".pic-frame img");
 
     await page.click("#btn-add-block");
     const cards = await page.locator(".block-card").count();
@@ -105,11 +118,16 @@ async function main() {
     await lastBody.fill(
       "Please utilize the side entrance and subsequently obtain a form from the desk before your appointment begins today."
     );
+    await page.waitForTimeout(420);
     await lastBody.blur();
 
     const warningsText = await page.textContent("#metric-warnings");
     if (Number(warningsText) < 1) {
       throw new Error(`Expected linter warning >= 1, got ${warningsText}`);
+    }
+    const statusText = (await page.textContent("#status-banner")) || "";
+    if (!statusText.includes("Readability")) {
+      throw new Error(`Expected debounced status announcement, got: ${statusText}`);
     }
 
     const [htmlDownload] = await Promise.all([
@@ -119,8 +137,8 @@ async function main() {
     const htmlPath = path.join(ARTIFACT_DIR, "exported_guide.html");
     await htmlDownload.saveAs(htmlPath);
     const htmlContent = fs.readFileSync(htmlPath, "utf8");
-    if (!htmlContent.includes("autonomously by Miles") || !htmlContent.includes("AS-IS under MIT")) {
-      throw new Error("Exported HTML missing AI/AS-IS disclosures.");
+    if (!htmlContent.includes("autonomously by Miles") || !htmlContent.includes("Atkinson Hyperlegible")) {
+      throw new Error("Exported HTML missing AI disclosure or high-legibility CSS.");
     }
 
     const [pdfDownload] = await Promise.all([
@@ -129,9 +147,9 @@ async function main() {
     ]);
     const pdfPath = path.join(ARTIFACT_DIR, "exported_guide.pdf");
     await pdfDownload.saveAs(pdfPath);
-    const pdfMagic = fs.readFileSync(pdfPath).subarray(0, 5).toString("ascii");
-    if (pdfMagic !== "%PDF-") {
-      throw new Error(`Invalid exported PDF magic header: ${pdfMagic}`);
+    const pdfLatin = fs.readFileSync(pdfPath).toString("latin1");
+    if (!pdfLatin.startsWith("%PDF-") || !pdfLatin.includes("/Subtype /Image")) {
+      throw new Error("Exported PDF missing %PDF header or embedded PNG image XObject.");
     }
 
     const shotPath = path.join(ARTIFACT_DIR, "easyread_qa.png");

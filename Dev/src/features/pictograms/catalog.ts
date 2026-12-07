@@ -118,18 +118,25 @@ export const BUILTIN_PICTOGRAMS: readonly PictogramItem[] = [
   }
 ];
 
-export function getPictogramById(id: string): PictogramItem {
+export function getPictogramById(id: string, extra: readonly PictogramItem[] = []): PictogramItem {
+  const fromExtra = extra.find((item) => item.id === id);
+  if (fromExtra) {
+    return fromExtra;
+  }
   const found = BUILTIN_PICTOGRAMS.find((item) => item.id === id);
   return found ?? BUILTIN_PICTOGRAMS[0]!;
 }
 
-export function collectAttributions(blocks: readonly EasyReadBlock[]): string[] {
+export function collectAttributions(
+  blocks: readonly EasyReadBlock[],
+  extra: readonly PictogramItem[] = []
+): string[] {
   const seen = new Set<string>();
   for (const block of blocks) {
     if (block.customImageDataUrl) {
       seen.add(block.customAttribution?.trim() || "Custom user-supplied image");
     } else {
-      const pic = getPictogramById(block.pictogramId);
+      const pic = getPictogramById(block.pictogramId, extra);
       seen.add(`${pic.attribution} (${pic.license})`);
     }
   }

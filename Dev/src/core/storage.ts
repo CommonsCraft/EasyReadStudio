@@ -53,6 +53,10 @@ export function sanitizeDocument(raw: unknown): EasyReadDocument {
   const obj = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
   const rawBlocks = Array.isArray(obj["blocks"]) ? obj["blocks"] : [];
   const blocks = rawBlocks.map((item, idx) => normalizeBlock(item, idx));
+  const rawPrefs =
+    typeof obj["layoutPrefs"] === "object" && obj["layoutPrefs"] !== null
+      ? (obj["layoutPrefs"] as Record<string, unknown>)
+      : {};
 
   return {
     schemaVersion: 1,
@@ -66,6 +70,10 @@ export function sanitizeDocument(raw: unknown): EasyReadDocument {
       typeof obj["updatedAtIso"] === "string" && obj["updatedAtIso"].trim()
         ? obj["updatedAtIso"]
         : new Date().toISOString(),
+    layoutPrefs: {
+      highLegibilityFont: Boolean(rawPrefs["highLegibilityFont"]),
+      widePrintMargins: Boolean(rawPrefs["widePrintMargins"])
+    },
     blocks
   };
 }

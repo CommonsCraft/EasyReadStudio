@@ -171,6 +171,31 @@ h1 {
   gap: 0.4rem;
 }
 
+.pref-row {
+  margin-top: 0.85rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.2rem;
+}
+
+.check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.high-legibility,
+.high-legibility input,
+.high-legibility select,
+.high-legibility textarea {
+  font-family: "Atkinson Hyperlegible", Verdana, Tahoma, system-ui, sans-serif;
+  letter-spacing: 0.03em;
+  word-spacing: 0.12em;
+}
+
 .score-strip {
   margin-top: 1rem;
   padding: 0.75rem 0.9rem;

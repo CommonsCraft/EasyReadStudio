@@ -23,12 +23,18 @@ export interface EasyReadBlock {
   altText: string;
 }
 
+export interface LayoutPreferences {
+  highLegibilityFont: boolean;
+  widePrintMargins: boolean;
+}
+
 export interface EasyReadDocument {
   schemaVersion: number;
   title: string;
   subtitle: string;
   organization: string;
   updatedAtIso: string;
+  layoutPrefs?: LayoutPreferences;
   blocks: EasyReadBlock[];
 }
 

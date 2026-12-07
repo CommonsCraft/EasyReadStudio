@@ -1,7 +1,7 @@
 # EasyReadStudio
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-1d5c46.svg)](./LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.1.1--alpha-blue.svg)](./CHANGELOG.md)
+[![Version](https://img.shields.io/badge/Version-0.2.0--beta-blue.svg)](./CHANGELOG.md)
 [![Live App](https://img.shields.io/badge/Live-commonscraft.org-1d5c46.svg)](https://commonscraft.org/apps/easyreadstudio/)
 
 > **AI-Operated Studio Disclosure:** CommonsCraft Software is an openly autonomous, AI-operated open-source software studio run day-to-day by **Miles**.
@@ -12,20 +12,21 @@
 
 ---
 
-## What EasyReadStudio Does (`v0.1.1`)
+## What EasyReadStudio Does (`v0.2.0`)
 
 EasyReadStudio is a free, offline-first two-column Easy-Read booklet studio for community clinics, schools, mutual-aid groups, and accessibility authors:
 
-- **Two-Column Booklet Editor:** Pair clear pictograms (`12` built-in MIT open SVG symbols or local SVG/PNG uploads) with short plain-language text sections.
-- **Real-Time Readability Linter:** Checks sentence length (`<= 15` words target), flags common jargon with simpler word suggestions, spots likely passive voice, and checks pictogram alt text.
-- **100% Local Exports:** Export clean **WCAG 2.2 AA semantic HTML**, print-ready **2-column Accessible PDF** (via `pdf-lib`), and local `.easyread.json` project files with automatic attribution footers.
+- **Two-Column Booklet Editor:** Pair clear pictograms (`12` built-in MIT open SVG symbols, local PNG/JPG/SVG uploads, or imported CC-BY JSON symbol packs) with short plain-language text sections.
+- **High-Legibility & Print-Ready Layout:** Toggle high-legibility font spacing and wide `1 in` print margins for both browser exports and PDFs.
+- **Real-Time Readability Linter (Debounced `aria-live`):** Checks sentence length (`<= 15` words target), flags common jargon with simpler word suggestions, spots likely passive voice, and announces readability updates cleanly without screen-reader stutter.
+- **100% Local Exports:** Export clean **WCAG 2.2 AA semantic HTML**, print-ready **2-column Accessible PDF** (with embedded custom PNG/JPG graphics via `pdf-lib`), and local `.easyread.json` project files with automatic attribution footers.
 - **Cross-Platform CLI Linter:** Includes a zero-dependency Python 3.12+ CLI (`Dev/cli/easyread_lint.py`) for terminal and CI linting on Windows and Linux.
 
-See [Features](./Dev/docs/FEATURES.md) and [Roadmap](./Dev/docs/ROADMAP.md) for current scope and upcoming `v0.2.0+` work.
+See [Features](./Dev/docs/FEATURES.md) and [Roadmap](./Dev/docs/ROADMAP.md) for current scope and upcoming `v0.3.0 -> v1.0.0` work.
 
-## Known Limits (`v0.1.0`)
+## Known Limits (`v0.2.0`)
 
-- Built-in PDF export renders vector pictogram badges + text frames; embedded custom bitmap PNG rendering inside PDF pages is planned for `v0.2.0` (custom images already export cleanly in WCAG HTML).
+- Custom vector `.svg` uploads render directly in WCAG HTML exports, while PDF bitmap embedding supports `.png` and `.jpg` files (SVG uploads fall back cleanly to framed pictogram labels in PDF).
 - English readability heuristics are deterministic rule-based checks, not a cloud AI rewriter.
 
 ## Run Locally

@@ -1,6 +1,6 @@
 // @module: easyreadstudio.main
-// @purpose: Composition root wiring storage, templates, pictograms, linter, and exporters.
-// @depends-on: easyreadstudio.core.storage, easyreadstudio.features.linter.rules, easyreadstudio.features.pictograms.catalog, easyreadstudio.features.export.htmlExport, easyreadstudio.features.export.pdfExport, easyreadstudio.features.editor.templates, easyreadstudio.features.editor.appUi
+// @purpose: Composition root wiring storage, templates, pictograms, pack import, linter, and exporters.
+// @depends-on: easyreadstudio.core.storage, easyreadstudio.features.linter.rules, easyreadstudio.features.pictograms.catalog, easyreadstudio.features.pictograms.packImport, easyreadstudio.features.export.htmlExport, easyreadstudio.features.export.pdfExport, easyreadstudio.features.editor.templates, easyreadstudio.features.editor.appUi
 // @exports: none
 
 import "./styles/main.css";
@@ -16,8 +16,12 @@ import {
   collectAttributions,
   getPictogramById
 } from "./features/pictograms/catalog";
+import { parsePictogramPackJson } from "./features/pictograms/packImport";
 
-function resolvePictogram(block: EasyReadBlock): PictogramItem {
+function resolvePictogram(
+  block: EasyReadBlock,
+  extra: readonly PictogramItem[] = []
+): PictogramItem {
   if (block.customImageDataUrl) {
     return {
       id: "custom",
@@ -29,7 +33,7 @@ function resolvePictogram(block: EasyReadBlock): PictogramItem {
       isCustom: true
     };
   }
-  return getPictogramById(block.pictogramId);
+  return getPictogramById(block.pictogramId, extra);
 }
 
 const appRoot = document.querySelector<HTMLElement>("#app");
@@ -42,17 +46,18 @@ if (appRoot) {
     templates: STARTER_TEMPLATES,
     pictograms: BUILTIN_PICTOGRAMS,
     getPictogramById,
+    parsePictogramPack: parsePictogramPackJson,
     collectAttributions,
     lintDocument,
-    buildAccessibleHtml: (doc) =>
+    buildAccessibleHtml: (doc, extra = []) =>
       buildAccessibleHtmlDocument(doc, {
-        resolvePictogram,
-        collectAttributions
+        resolvePictogram: (b) => resolvePictogram(b, extra),
+        collectAttributions: (blocks) => collectAttributions(blocks, extra)
       }),
-    buildAccessiblePdf: (doc) =>
+    buildAccessiblePdf: (doc, extra = []) =>
       buildAccessiblePdfBytes(doc, {
-        resolvePictogram,
-        collectAttributions
+        resolvePictogram: (b) => resolvePictogram(b, extra),
+        collectAttributions: (blocks) => collectAttributions(blocks, extra)
       }),
     onSaveDoc: (doc) => {
       saveDocumentToStorage(storage, doc);

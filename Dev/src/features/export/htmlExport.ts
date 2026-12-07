@@ -53,6 +53,12 @@ export function buildAccessibleHtmlDocument(
     .collectAttributions(doc.blocks)
     .map((item) => `<li>${escapeHtml(item)}</li>`)
     .join("\n          ");
+  const legibilityCss = doc.layoutPrefs?.highLegibilityFont
+    ? 'body { font-family: "Atkinson Hyperlegible", Verdana, Tahoma, system-ui, sans-serif; letter-spacing: 0.04em; word-spacing: 0.14em; line-height: 1.85; }'
+    : "";
+  const marginCss = doc.layoutPrefs?.widePrintMargins
+    ? "@page { margin: 1in; } main { padding: 2.5rem 2.25rem; }"
+    : "";
 
   return `<!doctype html>
 <html lang="en">
@@ -76,6 +82,8 @@ export function buildAccessibleHtmlDocument(
       .er-copy p { margin: 0 0 0.6rem; max-width: 55ch; }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
       footer { margin-top: 2rem; padding-top: 1rem; border-top: 2px solid #d5ddd7; font-size: 0.9rem; color: #36453d; }
+      ${legibilityCss}
+      ${marginCss}
       @media (max-width: 640px) { .er-row { grid-template-columns: 1fr; } }
       @media print { main { padding: 0; } }
     </style>

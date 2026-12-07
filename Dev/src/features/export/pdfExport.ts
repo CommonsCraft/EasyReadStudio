@@ -38,6 +38,20 @@ function toAsciiSafe(text: string): string {
   return text.replaceAll(/[^\x20-\x7E]/g, "?");
 }
 
+function decodeImageDataUrl(dataUrl: string): { kind: "png" | "jpg"; bytes: Uint8Array } | null {
+  const match = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl.trim());
+  if (!match) {
+    return null;
+  }
+  const mime = (match[1] ?? "").toLowerCase();
+  const raw = atob(match[2] ?? "");
+  const bytes = new Uint8Array(raw.length);
+  for (let i = 0; i < raw.length; i++) {
+    bytes[i] = raw.charCodeAt(i);
+  }
+  return { kind: mime === "png" ? "png" : "jpg", bytes };
+}
+
 export async function buildAccessiblePdfBytes(
   doc: EasyReadDocument,
   lookup: PdfPictogramLookup
@@ -52,7 +66,11 @@ export async function buildAccessiblePdfBytes(
 
   const pageWidth = 612;
   const pageHeight = 792;
-  const margin = 44;
+  const wideMargins = Boolean(doc.layoutPrefs?.widePrintMargins);
+  const highLegibility = Boolean(doc.layoutPrefs?.highLegibilityFont);
+  const margin = wideMargins ? 64 : 44;
+  const wrapWidth = wideMargins ? 46 : 54;
+  const lineStep = highLegibility ? 18 : 16;
 
   let page = pdf.addPage([pageWidth, pageHeight]);
   let cursorY = pageHeight - margin;
@@ -96,8 +114,8 @@ export async function buildAccessiblePdfBytes(
       .split(/\n+/)
       .map((line) => line.trim())
       .filter(Boolean);
-    const wrappedBody = bodyParagraphs.flatMap((para) => wrapLines(para, 54));
-    const rowHeight = Math.max(96, 36 + wrappedBody.length * 16);
+    const wrappedBody = bodyParagraphs.flatMap((para) => wrapLines(para, wrapWidth));
+    const rowHeight = Math.max(96, 36 + wrappedBody.length * lineStep);
 
     if (cursorY - rowHeight < margin + 56) {
       page = pdf.addPage([pageWidth, pageHeight]);
@@ -116,16 +134,44 @@ export async function buildAccessiblePdfBytes(
       color: rgb(0.96, 0.98, 0.97)
     });
 
-    const badgeLines = wrapLines(pic.label, 12).slice(0, 2);
-    badgeLines.forEach((line, idx) => {
-      page.drawText(toAsciiSafe(line), {
-        x: margin + 8,
-        y: boxTop - 36 - idx * 14,
-        size: 10,
-        font: fontBold,
-        color: rgb(0.11, 0.36, 0.27)
+    let drewCustomImage = false;
+    if (block.customImageDataUrl) {
+      const decoded = decodeImageDataUrl(block.customImageDataUrl);
+      if (decoded) {
+        try {
+          const embedded =
+            decoded.kind === "png"
+              ? await pdf.embedPng(decoded.bytes)
+              : await pdf.embedJpg(decoded.bytes);
+          const inner = picBoxSize - 8;
+          const scale = Math.min(inner / embedded.width, inner / embedded.height);
+          const drawW = embedded.width * scale;
+          const drawH = embedded.height * scale;
+          page.drawImage(embedded, {
+            x: margin + (picBoxSize - drawW) / 2,
+            y: boxTop - picBoxSize + (picBoxSize - drawH) / 2,
+            width: drawW,
+            height: drawH
+          });
+          drewCustomImage = true;
+        } catch {
+          drewCustomImage = false;
+        }
+      }
+    }
+
+    if (!drewCustomImage) {
+      const badgeLines = wrapLines(pic.label, 12).slice(0, 2);
+      badgeLines.forEach((line, idx) => {
+        page.drawText(toAsciiSafe(line), {
+          x: margin + 8,
+          y: boxTop - 36 - idx * 14,
+          size: 10,
+          font: fontBold,
+          color: rgb(0.11, 0.36, 0.27)
+        });
       });
-    });
+    }
 
     const textX = margin + picBoxSize + 20;
     const headingText = block.heading.trim() || `Section ${index + 1}`;
@@ -146,7 +192,7 @@ export async function buildAccessiblePdfBytes(
         font: fontRegular,
         color: rgb(0.12, 0.14, 0.13)
       });
-      lineY -= 16;
+      lineY -= lineStep;
     }
 
     cursorY -= rowHeight + 14;
