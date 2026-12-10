@@ -36,6 +36,12 @@ function normalizeBlock(raw: unknown, fallbackIndex: number): EasyReadBlock {
     altText
   };
 
+  if (typeof obj["secondaryHeading"] === "string" && obj["secondaryHeading"].trim()) {
+    block.secondaryHeading = obj["secondaryHeading"];
+  }
+  if (typeof obj["secondaryBodyText"] === "string" && obj["secondaryBodyText"].trim()) {
+    block.secondaryBodyText = obj["secondaryBodyText"];
+  }
   if (
     typeof obj["customImageDataUrl"] === "string" &&
     obj["customImageDataUrl"].startsWith("data:image/")
@@ -57,6 +63,14 @@ export function sanitizeDocument(raw: unknown): EasyReadDocument {
     typeof obj["layoutPrefs"] === "object" && obj["layoutPrefs"] !== null
       ? (obj["layoutPrefs"] as Record<string, unknown>)
       : {};
+  const primaryLangLabel =
+    typeof rawPrefs["primaryLangLabel"] === "string" && rawPrefs["primaryLangLabel"].trim()
+      ? rawPrefs["primaryLangLabel"].trim().slice(0, 40)
+      : "English";
+  const secondaryLangLabel =
+    typeof rawPrefs["secondaryLangLabel"] === "string" && rawPrefs["secondaryLangLabel"].trim()
+      ? rawPrefs["secondaryLangLabel"].trim().slice(0, 40)
+      : "Spanish";
 
   return {
     schemaVersion: 1,
@@ -72,7 +86,10 @@ export function sanitizeDocument(raw: unknown): EasyReadDocument {
         : new Date().toISOString(),
     layoutPrefs: {
       highLegibilityFont: Boolean(rawPrefs["highLegibilityFont"]),
-      widePrintMargins: Boolean(rawPrefs["widePrintMargins"])
+      widePrintMargins: Boolean(rawPrefs["widePrintMargins"]),
+      bilingualMode: Boolean(rawPrefs["bilingualMode"]),
+      primaryLangLabel,
+      secondaryLangLabel
     },
     blocks
   };

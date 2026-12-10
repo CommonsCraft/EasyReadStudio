@@ -1,10 +1,16 @@
 // @module: easyreadstudio.features.editor.blockCardView
-// @purpose: Renders individual Easy-Read section cards with pictogram picker, upload, and lint badges.
+// @purpose: Renders individual Easy-Read section cards with optional bilingual columns, pictogram picker, upload, and lint badges.
 // @depends-on: easyreadstudio.core.types, easyreadstudio.core.storage
-// @exports: renderBlockCard
+// @exports: BilingualCardOptions, renderBlockCard
 
 import { escapeHtml } from "../../core/storage";
 import type { DocumentLintReport, EasyReadBlock, PictogramItem } from "../../core/types";
+
+export interface BilingualCardOptions {
+  enabled: boolean;
+  primaryLabel: string;
+  secondaryLabel: string;
+}
 
 export function renderBlockCard(
   block: EasyReadBlock,
@@ -12,7 +18,8 @@ export function renderBlockCard(
   totalBlocks: number,
   report: DocumentLintReport,
   pictograms: readonly PictogramItem[],
-  resolvePic: (id: string) => PictogramItem
+  resolvePic: (id: string) => PictogramItem,
+  bilingual?: BilingualCardOptions
 ): string {
   const pic = resolvePic(block.pictogramId);
   const blockFindings = report.findings.filter((f) => f.blockId === block.id);
@@ -38,6 +45,38 @@ export function renderBlockCard(
               )
               .join("\n            ")}
           </ul>`;
+
+  const primaryInputsHtml = `
+          <div class="lang-col">
+            ${bilingual?.enabled ? `<p class="lang-col-label">${escapeHtml(bilingual.primaryLabel)}</p>` : ""}
+            <label class="field-label">
+              <span>Section heading</span>
+              <input type="text" data-action="heading" data-index="${index}" value="${escapeHtml(block.heading)}" placeholder="Short clear heading" />
+            </label>
+            <label class="field-label">
+              <span>Plain-language sentences (aim for 15 words or fewer each)</span>
+              <textarea rows="4" data-action="body" data-index="${index}" placeholder="One idea per sentence.">${escapeHtml(block.bodyText)}</textarea>
+            </label>
+          </div>`;
+
+  const secondaryInputsHtml = bilingual?.enabled
+    ? `
+          <div class="lang-col">
+            <p class="lang-col-label">${escapeHtml(bilingual.secondaryLabel)}</p>
+            <label class="field-label">
+              <span>Translated heading (${escapeHtml(bilingual.secondaryLabel)})</span>
+              <input type="text" data-action="sec-heading" data-index="${index}" value="${escapeHtml(block.secondaryHeading ?? "")}" placeholder="Short clear heading (${escapeHtml(bilingual.secondaryLabel)})" />
+            </label>
+            <label class="field-label">
+              <span>Translated sentences (${escapeHtml(bilingual.secondaryLabel)})</span>
+              <textarea rows="4" data-action="sec-body" data-index="${index}" placeholder="Matching plain sentences in ${escapeHtml(bilingual.secondaryLabel)}.">${escapeHtml(block.secondaryBodyText ?? "")}</textarea>
+            </label>
+          </div>`
+    : "";
+
+  const textColumnsHtml = bilingual?.enabled
+    ? `<div class="bilingual-grid">${primaryInputsHtml}${secondaryInputsHtml}</div>`
+    : primaryInputsHtml;
 
   return `
       <article class="block-card" data-block-id="${escapeHtml(block.id)}">
@@ -67,14 +106,7 @@ export function renderBlockCard(
               <button type="button" class="btn-sm btn-danger" data-action="delete" data-index="${index}" ${totalBlocks <= 1 ? "disabled" : ""}>Remove</button>
             </div>
           </div>
-          <label class="field-label">
-            <span>Section heading</span>
-            <input type="text" data-action="heading" data-index="${index}" value="${escapeHtml(block.heading)}" placeholder="Short clear heading" />
-          </label>
-          <label class="field-label">
-            <span>Plain-language sentences (aim for 15 words or fewer each)</span>
-            <textarea rows="4" data-action="body" data-index="${index}" placeholder="One idea per sentence.">${escapeHtml(block.bodyText)}</textarea>
-          </label>
+          ${textColumnsHtml}
           ${findingsHtml}
         </div>
       </article>

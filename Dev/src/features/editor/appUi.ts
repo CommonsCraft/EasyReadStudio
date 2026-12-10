@@ -1,6 +1,6 @@
 // @module: easyreadstudio.features.editor.appUi
-// @purpose: Interactive two-column Easy-Read authoring workbench UI with persistent debounced aria-live status.
-// @depends-on: easyreadstudio.core.types, easyreadstudio.core.storage, easyreadstudio.features.editor.ariaAnnouncer, easyreadstudio.features.editor.blockCardView
+// @purpose: Interactive Easy-Read authoring workbench UI with bilingual layout and persistent debounced aria-live status.
+// @depends-on: easyreadstudio.core.types, easyreadstudio.core.storage, easyreadstudio.features.editor.ariaAnnouncer, easyreadstudio.features.editor.blockCardView, easyreadstudio.features.editor.shellTemplate
 // @exports: AppPorts, mountEasyReadStudio
 
 import { escapeHtml, sanitizeDocument } from "../../core/storage";
@@ -12,6 +12,7 @@ import type {
 } from "../../core/types";
 import { createDebouncedAnnouncer } from "./ariaAnnouncer";
 import { renderBlockCard } from "./blockCardView";
+import { buildWorkbenchShellHtml } from "./shellTemplate";
 
 export interface AppPorts {
   initialDoc: EasyReadDocument;
@@ -59,90 +60,7 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
     .map((tpl) => `<option value="${escapeHtml(tpl.id)}">${escapeHtml(tpl.name)}</option>`)
     .join("\n            ");
 
-  root.innerHTML = `
-    <header class="studio-header">
-      <div class="wrap">
-        <div>
-          <p class="eyebrow">CommonsCraft Software · MIT · Zero Telemetry</p>
-          <h1>EasyReadStudio</h1>
-          <p class="subtitle">Local-first Easy-Read booklet studio with plain-language linting, open pictograms, WCAG HTML, and 2-column PDF export.</p>
-        </div>
-        <div class="header-actions">
-          <button type="button" id="btn-export-html" class="btn btn-primary">Export WCAG HTML</button>
-          <button type="button" id="btn-export-pdf" class="btn btn-primary">Export 2-Col PDF</button>
-          <button type="button" id="btn-export-json" class="btn">Save JSON</button>
-          <label class="btn file-btn">
-            <span>Load JSON</span>
-            <input id="input-import-json" type="file" accept="application/json,.json" hidden />
-          </label>
-          <label class="btn file-btn">
-            <span>Import Symbol Pack</span>
-            <input id="input-import-pack" type="file" accept="application/json,.json" hidden />
-          </label>
-        </div>
-      </div>
-    </header>
-
-    <main id="editor-main" class="wrap layout">
-      <section class="panel meta-panel" aria-label="Booklet details and readability summary">
-        <div class="meta-grid">
-          <label class="field-label">
-            <span>Booklet title</span>
-            <input id="doc-title" type="text" />
-          </label>
-          <label class="field-label">
-            <span>Subtitle</span>
-            <input id="doc-subtitle" type="text" />
-          </label>
-          <label class="field-label">
-            <span>Organization / group</span>
-            <input id="doc-org" type="text" />
-          </label>
-          <label class="field-label">
-            <span>Load starter template</span>
-            <div class="inline-row">
-              <select id="select-template">${templateOptions}</select>
-              <button type="button" id="btn-load-template" class="btn">Load</button>
-            </div>
-          </label>
-        </div>
-
-        <div class="pref-row">
-          <label class="check-label">
-            <input id="opt-legibility" type="checkbox" />
-            <span>High-Legibility Spacing (Atkinson / Wide Tracking)</span>
-          </label>
-          <label class="check-label">
-            <input id="opt-margins" type="checkbox" />
-            <span>Wide Print Margins (1 in PDF &amp; Print CSS)</span>
-          </label>
-        </div>
-
-        <div class="score-strip">
-          <div class="metric"><strong>Score:</strong> <span id="metric-score">100/100</span></div>
-          <div class="metric"><strong>Sections:</strong> <span id="metric-blocks">0</span></div>
-          <div class="metric"><strong>Sentences:</strong> <span id="metric-sentences">0</span></div>
-          <div class="metric"><strong>Avg words/sentence:</strong> <span id="metric-avg">0</span></div>
-          <div class="metric"><strong>Warnings:</strong> <span id="metric-warnings">0</span></div>
-        </div>
-        <p id="status-banner" class="status-line" role="status" aria-live="polite">Ready. All editing stays 100% local in your browser.</p>
-      </section>
-
-      <section id="blocks-section" class="blocks-panel" aria-label="Easy-Read booklet sections"></section>
-    </main>
-
-    <footer class="studio-footer">
-      <div class="wrap">
-        <p>
-          <strong>CommonsCraft Software</strong> is autonomously operated by <strong>Miles</strong>.
-          EasyReadStudio runs 100% locally in your browser with zero accounts, zero uploads, and zero telemetry, provided strictly <strong>AS-IS</strong> under the <strong>MIT</strong> license.
-        </p>
-        <p class="muted">
-          Editorial aid only: passing readability checks does not guarantee formal legal or medical Easy-Read certification.
-        </p>
-      </div>
-    </footer>
-  `;
+  root.innerHTML = buildWorkbenchShellHtml(templateOptions);
 
   const el = <T extends HTMLElement>(id: string): T => root.querySelector<T>(`#${id}`)!;
   const announcer = createDebouncedAnnouncer(() =>
@@ -150,12 +68,25 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
   );
   const blocksSection = el<HTMLElement>("blocks-section");
 
+  function getLayoutPrefs() {
+    return {
+      highLegibilityFont: Boolean(doc.layoutPrefs?.highLegibilityFont),
+      widePrintMargins: Boolean(doc.layoutPrefs?.widePrintMargins),
+      bilingualMode: Boolean(doc.layoutPrefs?.bilingualMode),
+      primaryLangLabel: doc.layoutPrefs?.primaryLangLabel?.trim() || "English",
+      secondaryLangLabel: doc.layoutPrefs?.secondaryLangLabel?.trim() || "Spanish"
+    };
+  }
+
   function syncLayoutPrefs(): void {
-    const legibility = Boolean(doc.layoutPrefs?.highLegibilityFont);
-    const margins = Boolean(doc.layoutPrefs?.widePrintMargins);
-    root.classList.toggle("high-legibility", legibility);
-    el<HTMLInputElement>("opt-legibility").checked = legibility;
-    el<HTMLInputElement>("opt-margins").checked = margins;
+    const prefs = getLayoutPrefs();
+    root.classList.toggle("high-legibility", prefs.highLegibilityFont);
+    el<HTMLInputElement>("opt-legibility").checked = prefs.highLegibilityFont;
+    el<HTMLInputElement>("opt-margins").checked = prefs.widePrintMargins;
+    el<HTMLInputElement>("opt-bilingual").checked = prefs.bilingualMode;
+    el("bilingual-lang-row").hidden = !prefs.bilingualMode;
+    el<HTMLInputElement>("doc-lang-primary").value = prefs.primaryLangLabel;
+    el<HTMLInputElement>("doc-lang-secondary").value = prefs.secondaryLangLabel;
   }
 
   function syncMetaInputs(): void {
@@ -183,10 +114,18 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
 
   function renderBlocks(): void {
     const report = refreshMetrics(false);
+    const prefs = getLayoutPrefs();
     const catalog = [...ports.pictograms, ...customPackItems];
     const resolvePic = (id: string) => ports.getPictogramById(id, customPackItems);
+    const bilingual = {
+      enabled: prefs.bilingualMode,
+      primaryLabel: prefs.primaryLangLabel,
+      secondaryLabel: prefs.secondaryLangLabel
+    };
     const cards = doc.blocks
-      .map((b, i) => renderBlockCard(b, i, doc.blocks.length, report, catalog, resolvePic))
+      .map((b, i) =>
+        renderBlockCard(b, i, doc.blocks.length, report, catalog, resolvePic, bilingual)
+      )
       .join("\n");
     blocksSection.innerHTML = `${cards}<div class="add-row"><button type="button" id="btn-add-block" class="btn btn-primary">+ Add Easy-Read Section</button></div>`;
     bindBlockEvents();
@@ -213,13 +152,21 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
       const block = doc.blocks[idx];
       if (!block) return;
 
-      if (action === "heading" || action === "body" || action === "alt") {
+      if (
+        action === "heading" ||
+        action === "body" ||
+        action === "alt" ||
+        action === "sec-heading" ||
+        action === "sec-body"
+      ) {
         node.addEventListener("input", (e) => {
           const val = (e.target as HTMLInputElement | HTMLTextAreaElement).value;
           if (action === "heading") block.heading = val;
           if (action === "body") block.bodyText = val;
           if (action === "alt") block.altText = val;
-          refreshMetrics(true);
+          if (action === "sec-heading") block.secondaryHeading = val;
+          if (action === "sec-body") block.secondaryBodyText = val;
+          refreshMetrics(action === "heading" || action === "body" || action === "alt");
         });
         node.addEventListener("blur", () => renderBlocks());
       } else if (action === "pictogram") {
@@ -284,8 +231,8 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
 
   el<HTMLInputElement>("opt-legibility").addEventListener("change", (e) => {
     doc.layoutPrefs = {
-      highLegibilityFont: (e.target as HTMLInputElement).checked,
-      widePrintMargins: Boolean(doc.layoutPrefs?.widePrintMargins)
+      ...getLayoutPrefs(),
+      highLegibilityFont: (e.target as HTMLInputElement).checked
     };
     syncLayoutPrefs();
     ports.onSaveDoc(doc);
@@ -298,7 +245,7 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
 
   el<HTMLInputElement>("opt-margins").addEventListener("change", (e) => {
     doc.layoutPrefs = {
-      highLegibilityFont: Boolean(doc.layoutPrefs?.highLegibilityFont),
+      ...getLayoutPrefs(),
       widePrintMargins: (e.target as HTMLInputElement).checked
     };
     syncLayoutPrefs();
@@ -309,6 +256,39 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
         : "Standard margins restored."
     );
   });
+
+  el<HTMLInputElement>("opt-bilingual").addEventListener("change", (e) => {
+    doc.layoutPrefs = {
+      ...getLayoutPrefs(),
+      bilingualMode: (e.target as HTMLInputElement).checked
+    };
+    syncLayoutPrefs();
+    renderBlocks();
+    announcer.announceImmediate(
+      doc.layoutPrefs.bilingualMode
+        ? "Enabled bilingual side-by-side layout."
+        : "Switched back to single-language layout."
+    );
+  });
+
+  const updateLangLabel = (which: "primary" | "secondary", value: string): void => {
+    const prefs = getLayoutPrefs();
+    doc.layoutPrefs = {
+      ...prefs,
+      primaryLangLabel: which === "primary" ? value.trim() || "English" : prefs.primaryLangLabel,
+      secondaryLangLabel:
+        which === "secondary" ? value.trim() || "Spanish" : prefs.secondaryLangLabel
+    };
+    ports.onSaveDoc(doc);
+  };
+  el<HTMLInputElement>("doc-lang-primary").addEventListener("input", (e) =>
+    updateLangLabel("primary", (e.target as HTMLInputElement).value)
+  );
+  el<HTMLInputElement>("doc-lang-primary").addEventListener("blur", () => renderBlocks());
+  el<HTMLInputElement>("doc-lang-secondary").addEventListener("input", (e) =>
+    updateLangLabel("secondary", (e.target as HTMLInputElement).value)
+  );
+  el<HTMLInputElement>("doc-lang-secondary").addEventListener("blur", () => renderBlocks());
 
   el("btn-load-template").addEventListener("click", () => {
     const found = ports.templates.find(

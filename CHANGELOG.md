@@ -4,6 +4,12 @@ All notable changes to EasyReadStudio are documented in this file.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
+### Added
+- Bilingual side-by-side layout toggle (`bilingualMode`) with customizable primary and secondary language labels across editor cards, WCAG HTML exports, and 2-language PDF columns.
+- Offline PWA web manifest (`manifest.webmanifest`), vector icon (`icon.svg`), and local-first cache service worker (`sw.js`) for clinic/community tablets without steady connectivity.
+
 ## [0.2.0] - 2026-12-07
 
 ### Added

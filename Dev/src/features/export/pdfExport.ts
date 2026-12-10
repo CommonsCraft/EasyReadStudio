@@ -1,55 +1,21 @@
 // @module: easyreadstudio.features.export.pdfExport
-// @purpose: Local two-column print-ready Accessible PDF generator using pdf-lib.
-// @depends-on: pdf-lib, easyreadstudio.core.types
-// @exports: buildAccessiblePdfBytes
+// @purpose: Local print-ready Accessible PDF generator supporting standard and bilingual side-by-side layouts via pdf-lib.
+// @depends-on: pdf-lib, easyreadstudio.core.types, easyreadstudio.features.export.pdfHelpers
+// @exports: PdfPictogramLookup, buildAccessiblePdfBytes
 
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { EasyReadBlock, EasyReadDocument, PictogramItem } from "../../core/types";
+import {
+  decodeImageDataUrl,
+  drawTextColumn,
+  toAsciiSafe,
+  wrapLines,
+  wrapParagraphs
+} from "./pdfHelpers";
 
 export interface PdfPictogramLookup {
   resolvePictogram: (block: EasyReadBlock) => PictogramItem;
   collectAttributions: (blocks: readonly EasyReadBlock[]) => string[];
-}
-
-function wrapLines(text: string, maxChars: number): string[] {
-  const words = text.trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) {
-    return [""];
-  }
-
-  const lines: string[] = [];
-  let current = "";
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (candidate.length > maxChars && current) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = candidate;
-    }
-  }
-  if (current) {
-    lines.push(current);
-  }
-  return lines;
-}
-
-function toAsciiSafe(text: string): string {
-  return text.replaceAll(/[^\x20-\x7E]/g, "?");
-}
-
-function decodeImageDataUrl(dataUrl: string): { kind: "png" | "jpg"; bytes: Uint8Array } | null {
-  const match = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+/=]+)$/i.exec(dataUrl.trim());
-  if (!match) {
-    return null;
-  }
-  const mime = (match[1] ?? "").toLowerCase();
-  const raw = atob(match[2] ?? "");
-  const bytes = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) {
-    bytes[i] = raw.charCodeAt(i);
-  }
-  return { kind: mime === "png" ? "png" : "jpg", bytes };
 }
 
 export async function buildAccessiblePdfBytes(
@@ -68,9 +34,12 @@ export async function buildAccessiblePdfBytes(
   const pageHeight = 792;
   const wideMargins = Boolean(doc.layoutPrefs?.widePrintMargins);
   const highLegibility = Boolean(doc.layoutPrefs?.highLegibilityFont);
+  const bilingualMode = Boolean(doc.layoutPrefs?.bilingualMode);
+  const primaryLang = doc.layoutPrefs?.primaryLangLabel?.trim() || "English";
+  const secondaryLang = doc.layoutPrefs?.secondaryLangLabel?.trim() || "Spanish";
   const margin = wideMargins ? 64 : 44;
-  const wrapWidth = wideMargins ? 46 : 54;
-  const lineStep = highLegibility ? 18 : 16;
+  const wrapWidth = bilingualMode ? (wideMargins ? 23 : 27) : wideMargins ? 46 : 54;
+  const lineStep = highLegibility ? 17 : 15;
 
   let page = pdf.addPage([pageWidth, pageHeight]);
   let cursorY = pageHeight - margin;
@@ -110,12 +79,13 @@ export async function buildAccessiblePdfBytes(
 
   for (const [index, block] of doc.blocks.entries()) {
     const pic = lookup.resolvePictogram(block);
-    const bodyParagraphs = block.bodyText
-      .split(/\n+/)
-      .map((line) => line.trim())
-      .filter(Boolean);
-    const wrappedBody = bodyParagraphs.flatMap((para) => wrapLines(para, wrapWidth));
-    const rowHeight = Math.max(96, 36 + wrappedBody.length * lineStep);
+    const primaryLines = wrapParagraphs(block.bodyText, wrapWidth);
+    const secondaryLines = bilingualMode
+      ? wrapParagraphs(block.secondaryBodyText ?? "", wrapWidth)
+      : [];
+    const maxLines = Math.max(primaryLines.length, secondaryLines.length);
+    const headerPad = bilingualMode ? 50 : 36;
+    const rowHeight = Math.max(96, headerPad + maxLines * lineStep);
 
     if (cursorY - rowHeight < margin + 56) {
       page = pdf.addPage([pageWidth, pageHeight]);
@@ -173,26 +143,47 @@ export async function buildAccessiblePdfBytes(
       });
     }
 
-    const textX = margin + picBoxSize + 20;
-    const headingText = block.heading.trim() || `Section ${index + 1}`;
-    page.drawText(toAsciiSafe(headingText), {
-      x: textX,
-      y: boxTop - 16,
-      size: 14,
-      font: fontBold,
-      color: rgb(0.08, 0.12, 0.1)
-    });
-
-    let lineY = boxTop - 36;
-    for (const line of wrappedBody) {
-      page.drawText(toAsciiSafe(line), {
+    const textX = margin + picBoxSize + 18;
+    const primaryHeading = block.heading.trim() || `Section ${index + 1}`;
+    if (bilingualMode) {
+      const remainingWidth = pageWidth - margin - textX;
+      const colGap = 14;
+      const colWidth = (remainingWidth - colGap) / 2;
+      const headingLines = wrapLines(primaryHeading, 24);
+      const secHeading = block.secondaryHeading?.trim() || `${secondaryLang} ${index + 1}`;
+      drawTextColumn({
+        page,
         x: textX,
-        y: lineY,
-        size: 11.5,
-        font: fontRegular,
-        color: rgb(0.12, 0.14, 0.13)
+        topY: boxTop - 14,
+        lineStep,
+        heading: headingLines[0] ?? primaryHeading,
+        bodyLines: primaryLines,
+        langLabel: primaryLang,
+        fontRegular,
+        fontBold
       });
-      lineY -= lineStep;
+      drawTextColumn({
+        page,
+        x: textX + colWidth + colGap,
+        topY: boxTop - 14,
+        lineStep,
+        heading: wrapLines(secHeading, 24)[0] ?? secHeading,
+        bodyLines: secondaryLines,
+        langLabel: secondaryLang,
+        fontRegular,
+        fontBold
+      });
+    } else {
+      drawTextColumn({
+        page,
+        x: textX,
+        topY: boxTop - 16,
+        lineStep,
+        heading: primaryHeading,
+        bodyLines: primaryLines,
+        fontRegular,
+        fontBold
+      });
     }
 
     cursorY -= rowHeight + 14;

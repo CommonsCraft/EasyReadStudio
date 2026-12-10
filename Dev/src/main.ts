@@ -4,6 +4,7 @@
 // @exports: none
 
 import "./styles/main.css";
+import { registerOfflineSw } from "./core/pwaRegister";
 import { loadDocumentFromStorage, saveDocumentToStorage } from "./core/storage";
 import type { EasyReadBlock, PictogramItem } from "./core/types";
 import { mountEasyReadStudio } from "./features/editor/appUi";
@@ -63,4 +64,5 @@ if (appRoot) {
       saveDocumentToStorage(storage, doc);
     }
   });
+  registerOfflineSw();
 }

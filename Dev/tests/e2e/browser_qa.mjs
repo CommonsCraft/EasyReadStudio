@@ -1,5 +1,5 @@
 // @module: easyreadstudio.tests.e2e.browser_qa
-// @purpose: Live Chrome browser E2E verification against built EasyReadStudio v0.2.0 bundle on 127.0.0.1 ephemeral port.
+// @purpose: Live Chrome browser E2E verification against built EasyReadStudio v0.3.0 PWA bundle on 127.0.0.1.
 // @depends-on: playwright-core, node:http, node:fs, node:path
 // @exports: none
 
@@ -19,6 +19,7 @@ const MIME_MAP = {
   ".js": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".svg": "image/svg+xml"
 };
 
@@ -97,8 +98,25 @@ async function main() {
       throw new Error("Unexpected EasyReadStudio H1.");
     }
 
+    const pwaStatus = await page.evaluate(async () => {
+      const manRes = await fetch("./manifest.webmanifest");
+      const swRes = await fetch("./sw.js");
+      return { manifestOk: manRes.ok, swOk: swRes.ok };
+    });
+    if (!pwaStatus.manifestOk || !pwaStatus.swOk) {
+      throw new Error(`PWA assets missing: ${JSON.stringify(pwaStatus)}`);
+    }
+
     await page.check("#opt-legibility");
     await page.check("#opt-margins");
+    await page.check("#opt-bilingual");
+    await page.waitForSelector('[data-action="sec-heading"]');
+
+    const secHeading = page.locator('[data-action="sec-heading"]').first();
+    await secHeading.fill("1. Revise su cita");
+    const secBody = page.locator('[data-action="sec-body"]').first();
+    await secBody.fill("Mire la tarjeta para ver la fecha.");
+    await secBody.blur();
 
     const uploadInput = page.locator('[data-action="upload-pic"]').first();
     await uploadInput.setInputFiles({
@@ -137,8 +155,13 @@ async function main() {
     const htmlPath = path.join(ARTIFACT_DIR, "exported_guide.html");
     await htmlDownload.saveAs(htmlPath);
     const htmlContent = fs.readFileSync(htmlPath, "utf8");
-    if (!htmlContent.includes("autonomously by Miles") || !htmlContent.includes("Atkinson Hyperlegible")) {
-      throw new Error("Exported HTML missing AI disclosure or high-legibility CSS.");
+    if (
+      !htmlContent.includes("autonomously by Miles") ||
+      !htmlContent.includes("Atkinson Hyperlegible") ||
+      !htmlContent.includes("er-bilingual") ||
+      !htmlContent.includes("1. Revise su cita")
+    ) {
+      throw new Error("Exported HTML missing AI disclosure, legibility CSS, or bilingual columns.");
     }
 
     const [pdfDownload] = await Promise.all([
@@ -156,9 +179,13 @@ async function main() {
     await page.screenshot({ path: shotPath, fullPage: false });
 
     if (consoleErrors.length > 0 || pageErrors.length > 0) {
-      throw new Error(`Browser errors: console=${consoleErrors.join("; ")} page=${pageErrors.join("; ")}`);
+      throw new Error(
+        `Browser errors: console=${consoleErrors.join("; ")} page=${pageErrors.join("; ")}`
+      );
     }
-    console.log(JSON.stringify({ ok: true, cards, warnings: Number(warningsText), shotPath }));
+    console.log(
+      JSON.stringify({ ok: true, cards, warnings: Number(warningsText), pwaStatus, shotPath })
+    );
   } finally {
     await browser.close();
     server.close();

@@ -17,6 +17,8 @@ export interface EasyReadBlock {
   id: string;
   heading: string;
   bodyText: string;
+  secondaryHeading?: string;
+  secondaryBodyText?: string;
   pictogramId: string;
   customImageDataUrl?: string;
   customAttribution?: string;
@@ -26,6 +28,9 @@ export interface EasyReadBlock {
 export interface LayoutPreferences {
   highLegibilityFont: boolean;
   widePrintMargins: boolean;
+  bilingualMode?: boolean;
+  primaryLangLabel?: string;
+  secondaryLangLabel?: string;
 }
 
 export interface EasyReadDocument {
