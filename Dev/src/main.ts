@@ -1,6 +1,6 @@
 // @module: easyreadstudio.main
 // @purpose: Composition root wiring storage, templates, pictograms, pack import, linter, and exporters.
-// @depends-on: easyreadstudio.core.storage, easyreadstudio.features.linter.rules, easyreadstudio.features.pictograms.catalog, easyreadstudio.features.pictograms.packImport, easyreadstudio.features.export.htmlExport, easyreadstudio.features.export.pdfExport, easyreadstudio.features.editor.templates, easyreadstudio.features.editor.appUi
+// @depends-on: easyreadstudio.core.storage, easyreadstudio.features.linter.rules, easyreadstudio.features.linter.wcagChecklist, easyreadstudio.features.pictograms.catalog, easyreadstudio.features.pictograms.packImport, easyreadstudio.features.export.htmlExport, easyreadstudio.features.export.pdfExport, easyreadstudio.features.editor.templates, easyreadstudio.features.editor.appUi
 // @exports: none
 
 import "./styles/main.css";
@@ -12,6 +12,7 @@ import { createDefaultDocument, STARTER_TEMPLATES } from "./features/editor/temp
 import { buildAccessibleHtmlDocument } from "./features/export/htmlExport";
 import { buildAccessiblePdfBytes } from "./features/export/pdfExport";
 import { lintDocument } from "./features/linter/rules";
+import { evaluateWcagChecklist } from "./features/linter/wcagChecklist";
 import {
   BUILTIN_PICTOGRAMS,
   collectAttributions,
@@ -50,6 +51,7 @@ if (appRoot) {
     parsePictogramPack: parsePictogramPackJson,
     collectAttributions,
     lintDocument,
+    evaluateWcagChecklist,
     buildAccessibleHtml: (doc, extra = []) =>
       buildAccessibleHtmlDocument(doc, {
         resolvePictogram: (b) => resolvePictogram(b, extra),

@@ -86,6 +86,24 @@ export function buildAccessibleHtmlDocument(
     primaryLabel: doc.layoutPrefs?.primaryLangLabel?.trim() || "English",
     secondaryLabel: doc.layoutPrefs?.secondaryLangLabel?.trim() || "Spanish"
   };
+  const glossaryItems = (doc.glossary ?? []).filter(
+    (g) => g.term.trim().length > 0 && g.plainDefinition.trim().length > 0
+  );
+  const glossaryHtml =
+    glossaryItems.length === 0
+      ? ""
+      : `
+      <section class="er-glossary" aria-labelledby="glossary-heading">
+        <h2 id="glossary-heading">Hard Words Explained (Glossary)</h2>
+        <dl class="glossary-dl">
+          ${glossaryItems
+            .map(
+              (item) =>
+                `<div class="glossary-item"><dt>${escapeHtml(item.term)}</dt><dd>${escapeHtml(item.plainDefinition)}</dd></div>`
+            )
+            .join("\n          ")}
+        </dl>
+      </section>`;
   const rows = doc.blocks
     .map((block, index) => renderBlockHtml(block, index, lookup.resolvePictogram(block), bilingual))
     .join("\n");
@@ -123,6 +141,11 @@ export function buildAccessibleHtmlDocument(
       .er-copy h2 { margin: 0 0 0.4rem; font-size: 1.35rem; color: #164434; }
       .er-copy p { margin: 0 0 0.6rem; max-width: 55ch; }
       .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+      .er-glossary { margin-top: 1.75rem; padding: 1.1rem 1.25rem; border: 2px solid #d5ddd7; border-radius: 10px; background: #f8faf9; }
+      .er-glossary h2 { margin: 0 0 0.65rem; font-size: 1.3rem; color: #164434; }
+      .glossary-dl { margin: 0; display: grid; gap: 0.55rem; }
+      .glossary-item dt { font-weight: 700; color: #111815; }
+      .glossary-item dd { margin: 0.1rem 0 0; color: #2b3831; }
       footer { margin-top: 2rem; padding-top: 1rem; border-top: 2px solid #d5ddd7; font-size: 0.9rem; color: #36453d; }
       ${legibilityCss}
       ${marginCss}
@@ -141,6 +164,7 @@ export function buildAccessibleHtmlDocument(
       <section aria-label="Easy-Read Sections">
 ${rows}
       </section>
+${glossaryHtml}
       <footer>
         <p>Created locally with EasyReadStudio (CommonsCraft Software, operated autonomously by Miles). Provided AS-IS under MIT.</p>
         <p>Editorial aid only: this guide does not guarantee formal legal or medical Easy-Read certification.</p>

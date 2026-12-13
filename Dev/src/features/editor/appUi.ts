@@ -1,6 +1,6 @@
 // @module: easyreadstudio.features.editor.appUi
-// @purpose: Interactive Easy-Read authoring workbench UI with bilingual layout and persistent debounced aria-live status.
-// @depends-on: easyreadstudio.core.types, easyreadstudio.core.storage, easyreadstudio.features.editor.ariaAnnouncer, easyreadstudio.features.editor.blockCardView, easyreadstudio.features.editor.shellTemplate
+// @purpose: Interactive Easy-Read authoring workbench UI with glossary builder, WCAG 2.2 AA validation, and debounced aria-live status.
+// @depends-on: easyreadstudio.core.types, easyreadstudio.core.storage, easyreadstudio.features.editor.ariaAnnouncer, easyreadstudio.features.editor.blockCardView, easyreadstudio.features.editor.fileActions, easyreadstudio.features.editor.glossaryView, easyreadstudio.features.editor.shellTemplate, easyreadstudio.features.linter.wcagChecklist
 // @exports: AppPorts, mountEasyReadStudio
 
 import { escapeHtml, sanitizeDocument } from "../../core/storage";
@@ -8,10 +8,14 @@ import type {
   DocumentLintReport,
   EasyReadBlock,
   EasyReadDocument,
-  PictogramItem
+  PictogramItem,
+  WcagChecklistReport
 } from "../../core/types";
+import { renderWcagChecklistHtml } from "../linter/wcagChecklist";
 import { createDebouncedAnnouncer } from "./ariaAnnouncer";
-import { renderBlockCard } from "./blockCardView";
+import { renderBlockCard, renderBlockFindingsHtml } from "./blockCardView";
+import { wireFileActionControls } from "./fileActions";
+import { findSuggestedGlossaryEntries, renderGlossaryPanelHtml } from "./glossaryView";
 import { buildWorkbenchShellHtml } from "./shellTemplate";
 
 export interface AppPorts {
@@ -25,31 +29,13 @@ export interface AppPorts {
     extra?: readonly PictogramItem[]
   ) => string[];
   lintDocument: (doc: EasyReadDocument) => DocumentLintReport;
+  evaluateWcagChecklist: (doc: EasyReadDocument, report: DocumentLintReport) => WcagChecklistReport;
   buildAccessibleHtml: (doc: EasyReadDocument, extra?: readonly PictogramItem[]) => string;
   buildAccessiblePdf: (
     doc: EasyReadDocument,
     extra?: readonly PictogramItem[]
   ) => Promise<Uint8Array>;
   onSaveDoc: (doc: EasyReadDocument) => void;
-}
-
-function triggerDownload(filename: string, blob: Blob): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function makeSlug(title: string): string {
-  const clean = title
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9]+/g, "-")
-    .replaceAll(/^-+|-+$/g, "");
-  return clean || "easy-read-guide";
 }
 
 export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
@@ -67,6 +53,8 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
     root.querySelector<HTMLElement>("#status-banner")
   );
   const blocksSection = el<HTMLElement>("blocks-section");
+  const glossaryPanel = el<HTMLElement>("glossary-panel");
+  const wcagPanel = el<HTMLElement>("wcag-panel");
 
   function getLayoutPrefs() {
     return {
@@ -103,6 +91,7 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
     el("metric-sentences").textContent = String(report.totalSentences);
     el("metric-avg").textContent = String(report.averageSentenceWords);
     el("metric-warnings").textContent = String(report.warningCount);
+    wcagPanel.innerHTML = renderWcagChecklistHtml(ports.evaluateWcagChecklist(doc, report));
     ports.onSaveDoc(doc);
     if (announceChange) {
       announcer.announceDebounced(
@@ -110,6 +99,52 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
       );
     }
     return report;
+  }
+
+  function renderGlossary(): void {
+    doc.glossary = doc.glossary ?? [];
+    glossaryPanel.innerHTML = renderGlossaryPanelHtml(doc.glossary);
+    glossaryPanel.querySelector("#btn-add-glossary")?.addEventListener("click", () => {
+      doc.glossary = [
+        ...(doc.glossary ?? []),
+        { id: `gls-${Date.now()}`, term: "", plainDefinition: "" }
+      ];
+      renderGlossary();
+      refreshMetrics(false);
+      announcer.announceImmediate("Added a blank glossary entry.");
+    });
+    glossaryPanel.querySelector("#btn-suggest-glossary")?.addEventListener("click", () => {
+      const suggested = findSuggestedGlossaryEntries(doc);
+      if (suggested.length === 0) {
+        announcer.announceImmediate("No uncovered hard words found in current sections.");
+        return;
+      }
+      doc.glossary = [...(doc.glossary ?? []), ...suggested];
+      renderGlossary();
+      refreshMetrics(false);
+      announcer.announceImmediate(`Added ${suggested.length} suggested glossary entry(s).`);
+    });
+    glossaryPanel.querySelectorAll<HTMLElement>("[data-glossary-action]").forEach((node) => {
+      const action = node.dataset["glossaryAction"];
+      const idx = Number(node.dataset["index"] ?? "-1");
+      const entry = doc.glossary?.[idx];
+      if (!entry) return;
+      if (action === "term" || action === "def") {
+        node.addEventListener("input", (e) => {
+          const val = (e.target as HTMLInputElement).value;
+          if (action === "term") entry.term = val;
+          else entry.plainDefinition = val;
+          refreshMetrics(false);
+        });
+      } else if (action === "delete") {
+        node.addEventListener("click", () => {
+          doc.glossary?.splice(idx, 1);
+          renderGlossary();
+          refreshMetrics(false);
+          announcer.announceImmediate("Removed glossary entry.");
+        });
+      }
+    });
   }
 
   function renderBlocks(): void {
@@ -166,9 +201,16 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
           if (action === "alt") block.altText = val;
           if (action === "sec-heading") block.secondaryHeading = val;
           if (action === "sec-body") block.secondaryBodyText = val;
-          refreshMetrics(action === "heading" || action === "body" || action === "alt");
+          const report = refreshMetrics(
+            action === "heading" || action === "body" || action === "alt"
+          );
+          const findingsEl = blocksSection.querySelector<HTMLElement>(
+            `[data-findings-for="${block.id}"]`
+          );
+          if (findingsEl) {
+            findingsEl.innerHTML = renderBlockFindingsHtml(block.id, report);
+          }
         });
-        node.addEventListener("blur", () => renderBlocks());
       } else if (action === "pictogram") {
         node.addEventListener("change", (e) => {
           block.pictogramId = (e.target as HTMLSelectElement).value;
@@ -235,7 +277,7 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
       highLegibilityFont: (e.target as HTMLInputElement).checked
     };
     syncLayoutPrefs();
-    ports.onSaveDoc(doc);
+    refreshMetrics(false);
     announcer.announceImmediate(
       doc.layoutPrefs.highLegibilityFont
         ? "Enabled high-legibility typography."
@@ -249,7 +291,7 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
       widePrintMargins: (e.target as HTMLInputElement).checked
     };
     syncLayoutPrefs();
-    ports.onSaveDoc(doc);
+    refreshMetrics(false);
     announcer.announceImmediate(
       doc.layoutPrefs.widePrintMargins
         ? "Enabled wide print margins."
@@ -279,7 +321,7 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
       secondaryLangLabel:
         which === "secondary" ? value.trim() || "Spanish" : prefs.secondaryLangLabel
     };
-    ports.onSaveDoc(doc);
+    refreshMetrics(false);
   };
   el<HTMLInputElement>("doc-lang-primary").addEventListener("input", (e) =>
     updateLangLabel("primary", (e.target as HTMLInputElement).value)
@@ -290,79 +332,31 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
   );
   el<HTMLInputElement>("doc-lang-secondary").addEventListener("blur", () => renderBlocks());
 
-  el("btn-load-template").addEventListener("click", () => {
-    const found = ports.templates.find(
-      (t) => t.id === el<HTMLSelectElement>("select-template").value
-    );
-    if (!found) return;
-    doc = sanitizeDocument(structuredClone(found.doc));
-    syncMetaInputs();
-    renderBlocks();
-    announcer.announceImmediate(`Loaded template: ${found.name}.`);
-  });
-
-  el("btn-export-html").addEventListener("click", () => {
-    const html = ports.buildAccessibleHtml(doc, customPackItems);
-    triggerDownload(
-      `${makeSlug(doc.title)}.html`,
-      new Blob([html], { type: "text/html;charset=utf-8" })
-    );
-    announcer.announceImmediate("Exported accessible WCAG HTML booklet locally.");
-  });
-
-  el("btn-export-pdf").addEventListener("click", () => {
-    void ports.buildAccessiblePdf(doc, customPackItems).then((bytes) => {
-      const copy = new Uint8Array(bytes.byteLength);
-      copy.set(bytes);
-      triggerDownload(`${makeSlug(doc.title)}.pdf`, new Blob([copy], { type: "application/pdf" }));
-      announcer.announceImmediate("Exported 2-column Accessible PDF locally.");
-    });
-  });
-
-  el("btn-export-json").addEventListener("click", () => {
-    triggerDownload(
-      `${makeSlug(doc.title)}.easyread.json`,
-      new Blob([JSON.stringify(doc, null, 2)], { type: "application/json" })
-    );
-    announcer.announceImmediate("Saved local project JSON file.");
-  });
-
-  el<HTMLInputElement>("input-import-json").addEventListener("change", (e) => {
-    const file = (e.target as HTMLInputElement).files?.[0];
-    if (!file) return;
-    void file.text().then((raw) => {
-      try {
-        doc = sanitizeDocument(JSON.parse(raw));
-        syncMetaInputs();
-        renderBlocks();
-        announcer.announceImmediate(`Imported "${file.name}" locally.`);
-      } catch {
-        announcer.announceImmediate(`Could not parse "${file.name}" as valid JSON.`);
-      }
-    });
-  });
-
-  el<HTMLInputElement>("input-import-pack").addEventListener("change", (e) => {
-    const input = e.target as HTMLInputElement;
-    const file = input.files?.[0];
-    if (!file) return;
-    void file.text().then((raw) => {
-      try {
-        const imported = ports.parsePictogramPack(raw);
+  wireFileActionControls(
+    el,
+    {
+      getDoc: () => doc,
+      setDoc: (next) => {
+        doc = next;
+      },
+      getCustomPack: () => customPackItems,
+      mergeCustomPack: (imported) => {
         const byId = new Map(customPackItems.map((item) => [item.id, item]));
         imported.forEach((item) => byId.set(item.id, item));
         customPackItems = Array.from(byId.values());
+      },
+      onDocumentReplaced: () => {
+        syncMetaInputs();
+        renderGlossary();
         renderBlocks();
-        announcer.announceImmediate(`Imported ${imported.length} symbol(s) from "${file.name}".`);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "Invalid symbol pack JSON.";
-        announcer.announceImmediate(`Symbol pack rejected: ${msg}`);
-      } finally {
-        input.value = "";
-      }
-    });
-  });
+      },
+      onPackUpdated: () => renderBlocks(),
+      announce: (msg) => announcer.announceImmediate(msg)
+    },
+    ports
+  );
 
   syncMetaInputs();
+  renderGlossary();
   renderBlocks();
 }

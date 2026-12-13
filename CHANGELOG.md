@@ -4,6 +4,15 @@ All notable changes to EasyReadStudio are documented in this file.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-13
+
+### Added
+- **Hard Words Glossary Builder** (`glossaryView.ts`) with automatic jargon-term suggestions and local HTML/PDF **"Hard Words Explained"** export sections.
+- **5 Starter Community Templates** (`clinic-visit`, `repair-cafe`, `tenant-rights`, `emergency-prep`, `voting-day`) with starter glossaries.
+- **8-Point WCAG 2.2 AA Validation Suite** (`wcagChecklist.ts` and Python CLI `--wcag` parity) validating alt text, headings, bilingual completeness, reading level, glossary coverage (`3.1.3`), and spacing.
+
+### Changed
+- **Workspace Hygiene (`/clean` -- 2026-12-13)**: purged 8.11 KB of disposable caches; created version snapshot EasyReadStudio-v0.3.0-2026-12-13.7z.
 ## [0.3.0] - 2026-12-10
 
 ### Added

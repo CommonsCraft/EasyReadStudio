@@ -107,15 +107,22 @@ async function main() {
       throw new Error(`PWA assets missing: ${JSON.stringify(pwaStatus)}`);
     }
 
+    await page.selectOption("#select-template", "tenant-rights");
+    await page.click("#btn-load-template");
+    const tenantTitle = await page.inputValue("#doc-title");
+    if (!tenantTitle.includes("Repairs")) {
+      throw new Error(`Expected tenant-rights template title, got ${tenantTitle}`);
+    }
+
     await page.check("#opt-legibility");
     await page.check("#opt-margins");
     await page.check("#opt-bilingual");
     await page.waitForSelector('[data-action="sec-heading"]');
 
     const secHeading = page.locator('[data-action="sec-heading"]').first();
-    await secHeading.fill("1. Revise su cita");
+    await secHeading.fill("1. Anote el problema");
     const secBody = page.locator('[data-action="sec-body"]').first();
-    await secBody.fill("Mire la tarjeta para ver la fecha.");
+    await secBody.fill("Tome una foto clara.");
     await secBody.blur();
 
     const uploadInput = page.locator('[data-action="upload-pic"]').first();
@@ -148,6 +155,21 @@ async function main() {
       throw new Error(`Expected debounced status announcement, got: ${statusText}`);
     }
 
+    await page.click("#btn-suggest-glossary");
+    const glossaryCount = await page.locator(".glossary-row").count();
+    if (glossaryCount < 4) {
+      throw new Error(`Expected >= 4 glossary rows after suggestion, got ${glossaryCount}`);
+    }
+    const glossaryStatus = (await page.textContent("#status-banner")) || "";
+    if (!glossaryStatus.includes("suggested glossary")) {
+      throw new Error(`Expected glossary suggestion announcement, got: ${glossaryStatus}`);
+    }
+
+    const wcagItems = await page.locator("#wcag-panel .wcag-item").count();
+    if (wcagItems !== 8) {
+      throw new Error(`Expected 8 WCAG 2.2 AA checklist items, got ${wcagItems}`);
+    }
+
     const [htmlDownload] = await Promise.all([
       page.waitForEvent("download"),
       page.click("#btn-export-html")
@@ -159,9 +181,13 @@ async function main() {
       !htmlContent.includes("autonomously by Miles") ||
       !htmlContent.includes("Atkinson Hyperlegible") ||
       !htmlContent.includes("er-bilingual") ||
-      !htmlContent.includes("1. Revise su cita")
+      !htmlContent.includes("Hard Words Explained (Glossary)") ||
+      !htmlContent.includes("1. Anote el problema") ||
+      !htmlContent.includes("Tome una foto clara.")
     ) {
-      throw new Error("Exported HTML missing AI disclosure, legibility CSS, or bilingual columns.");
+      throw new Error(
+        "Exported HTML missing AI disclosure, legibility CSS, glossary, or bilingual columns."
+      );
     }
 
     const [pdfDownload] = await Promise.all([

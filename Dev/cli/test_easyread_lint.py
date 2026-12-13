@@ -7,14 +7,14 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from easyread_lint import lint_document_dict, main
+from easyread_lint import evaluate_wcag_checklist, lint_document_dict, main
 
 
 class EasyReadCliTests(unittest.TestCase):
@@ -54,6 +54,36 @@ class EasyReadCliTests(unittest.TestCase):
             target.write_text(json.dumps(payload), encoding="utf-8")
             code = main([str(target), "--strict"])
             self.assertEqual(code, 1)
+
+    def test_wcag_checklist_passes_when_jargon_is_in_glossary(self) -> None:
+        doc = {
+            "title": "Clinic Visit Guide",
+            "glossary": [
+                {
+                    "id": "g1",
+                    "term": "Medication",
+                    "plainDefinition": "Medicine you take.",
+                }
+            ],
+            "blocks": [
+                {
+                    "id": "b1",
+                    "heading": "1. Bring medicine",
+                    "bodyText": "Bring your medication list. Arrive early.",
+                    "altText": "Medical bottle icon",
+                }
+            ],
+        }
+        report = lint_document_dict(doc)
+        wcag = evaluate_wcag_checklist(doc, report)
+        self.assertTrue(wcag["readyForPublish"])
+        self.assertEqual(wcag["passedCount"], 8)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            target = Path(tmpdir) / "wcag.easyread.json"
+            target.write_text(json.dumps(doc), encoding="utf-8")
+            code = main([str(target), "--wcag", "--strict"])
+            self.assertEqual(code, 0)
 
 
 if __name__ == "__main__":

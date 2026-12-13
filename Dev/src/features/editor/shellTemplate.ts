@@ -89,6 +89,8 @@ export function buildWorkbenchShellHtml(templateOptionsHtml: string): string {
       </section>
 
       <section id="blocks-section" class="blocks-panel" aria-label="Easy-Read booklet sections"></section>
+      <section id="glossary-panel" class="panel" aria-label="Hard Words Glossary Builder"></section>
+      <section id="wcag-panel" class="panel" aria-label="WCAG 2.2 AA Validation Checklist"></section>
     </main>
 
     <footer class="studio-footer">

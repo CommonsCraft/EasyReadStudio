@@ -1,7 +1,7 @@
 // @module: easyreadstudio.features.editor.blockCardView
 // @purpose: Renders individual Easy-Read section cards with optional bilingual columns, pictogram picker, upload, and lint badges.
 // @depends-on: easyreadstudio.core.types, easyreadstudio.core.storage
-// @exports: BilingualCardOptions, renderBlockCard
+// @exports: BilingualCardOptions, renderBlockFindingsHtml, renderBlockCard
 
 import { escapeHtml } from "../../core/storage";
 import type { DocumentLintReport, EasyReadBlock, PictogramItem } from "../../core/types";
@@ -10,6 +10,21 @@ export interface BilingualCardOptions {
   enabled: boolean;
   primaryLabel: string;
   secondaryLabel: string;
+}
+
+export function renderBlockFindingsHtml(blockId: string, report: DocumentLintReport): string {
+  const blockFindings = report.findings.filter((f) => f.blockId === blockId);
+  if (blockFindings.length === 0) {
+    return `<p class="lint-ok">Plain-language checks passed for this section.</p>`;
+  }
+  return `<ul class="lint-list">
+            ${blockFindings
+              .map(
+                (f) =>
+                  `<li class="lint-${f.severity}"><strong>${escapeHtml(f.code)}:</strong> ${escapeHtml(f.message)} ${f.suggestion ? `<em>${escapeHtml(f.suggestion)}</em>` : ""}</li>`
+              )
+              .join("\n            ")}
+          </ul>`;
 }
 
 export function renderBlockCard(
@@ -22,7 +37,6 @@ export function renderBlockCard(
   bilingual?: BilingualCardOptions
 ): string {
   const pic = resolvePic(block.pictogramId);
-  const blockFindings = report.findings.filter((f) => f.blockId === block.id);
   const optionsHtml = pictograms
     .map((item) => {
       const selected = item.id === block.pictogramId ? " selected" : "";
@@ -34,17 +48,7 @@ export function renderBlockCard(
     ? `<img src="${escapeHtml(block.customImageDataUrl)}" alt="${escapeHtml(block.altText || pic.label)}" />`
     : pic.svgMarkup;
 
-  const findingsHtml =
-    blockFindings.length === 0
-      ? `<p class="lint-ok">Plain-language checks passed for this section.</p>`
-      : `<ul class="lint-list">
-            ${blockFindings
-              .map(
-                (f) =>
-                  `<li class="lint-${f.severity}"><strong>${escapeHtml(f.code)}:</strong> ${escapeHtml(f.message)} ${f.suggestion ? `<em>${escapeHtml(f.suggestion)}</em>` : ""}</li>`
-              )
-              .join("\n            ")}
-          </ul>`;
+  const findingsHtml = `<div class="block-findings" data-findings-for="${escapeHtml(block.id)}">${renderBlockFindingsHtml(block.id, report)}</div>`;
 
   const primaryInputsHtml = `
           <div class="lang-col">

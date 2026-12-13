@@ -1,7 +1,13 @@
 // @module: easyreadstudio.core.types
 // @purpose: Core domain interfaces, block schemas, linter types, and export contracts.
 // @depends-on: none
-// @exports: EasyReadBlock, EasyReadDocument, PictogramItem, LintFinding, DocumentLintReport
+// @exports: GlossaryEntry, EasyReadBlock, EasyReadDocument, PictogramItem, LintFinding, DocumentLintReport, WcagCheckItem, WcagChecklistReport
+
+export interface GlossaryEntry {
+  id: string;
+  term: string;
+  plainDefinition: string;
+}
 
 export interface PictogramItem {
   id: string;
@@ -40,7 +46,23 @@ export interface EasyReadDocument {
   organization: string;
   updatedAtIso: string;
   layoutPrefs?: LayoutPreferences;
+  glossary?: GlossaryEntry[];
   blocks: EasyReadBlock[];
+}
+
+export interface WcagCheckItem {
+  id: string;
+  criterion: string;
+  label: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface WcagChecklistReport {
+  passedCount: number;
+  totalCount: number;
+  readyForPublish: boolean;
+  items: WcagCheckItem[];
 }
 
 export type LintSeverity = "info" | "warn";

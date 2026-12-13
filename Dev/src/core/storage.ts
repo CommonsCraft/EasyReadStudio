@@ -3,9 +3,24 @@
 // @depends-on: easyreadstudio.core.types
 // @exports: STORAGE_KEY, escapeHtml, sanitizeDocument, loadDocumentFromStorage, saveDocumentToStorage
 
-import type { EasyReadBlock, EasyReadDocument } from "./types";
+import type { EasyReadBlock, EasyReadDocument, GlossaryEntry } from "./types";
 
 export const STORAGE_KEY = "commonscraft.easyreadstudio.doc.v1";
+
+function normalizeGlossaryEntry(raw: unknown, fallbackIndex: number): GlossaryEntry | null {
+  const obj = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
+  const term = typeof obj["term"] === "string" ? obj["term"].trim().slice(0, 80) : "";
+  const plainDefinition =
+    typeof obj["plainDefinition"] === "string" ? obj["plainDefinition"].trim().slice(0, 300) : "";
+  if (!term && !plainDefinition) {
+    return null;
+  }
+  const id =
+    typeof obj["id"] === "string" && obj["id"].trim()
+      ? obj["id"].trim()
+      : `gls-${fallbackIndex + 1}`;
+  return { id, term, plainDefinition };
+}
 
 export function escapeHtml(input: string): string {
   return input
@@ -59,6 +74,10 @@ export function sanitizeDocument(raw: unknown): EasyReadDocument {
   const obj = typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : {};
   const rawBlocks = Array.isArray(obj["blocks"]) ? obj["blocks"] : [];
   const blocks = rawBlocks.map((item, idx) => normalizeBlock(item, idx));
+  const rawGlossary = Array.isArray(obj["glossary"]) ? obj["glossary"] : [];
+  const glossary = rawGlossary
+    .map((item, idx) => normalizeGlossaryEntry(item, idx))
+    .filter((item): item is GlossaryEntry => item !== null);
   const rawPrefs =
     typeof obj["layoutPrefs"] === "object" && obj["layoutPrefs"] !== null
       ? (obj["layoutPrefs"] as Record<string, unknown>)
@@ -91,6 +110,7 @@ export function sanitizeDocument(raw: unknown): EasyReadDocument {
       primaryLangLabel,
       secondaryLangLabel
     },
+    glossary,
     blocks
   };
 }

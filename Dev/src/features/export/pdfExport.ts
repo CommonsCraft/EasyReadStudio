@@ -189,6 +189,43 @@ export async function buildAccessiblePdfBytes(
     cursorY -= rowHeight + 14;
   }
 
+  const glossaryItems = (doc.glossary ?? []).filter(
+    (g) => g.term.trim().length > 0 && g.plainDefinition.trim().length > 0
+  );
+  if (glossaryItems.length > 0) {
+    if (cursorY < margin + 100) {
+      page = pdf.addPage([pageWidth, pageHeight]);
+      cursorY = pageHeight - margin;
+    }
+    page.drawText("Hard Words Explained (Glossary)", {
+      x: margin,
+      y: cursorY,
+      size: 13,
+      font: fontBold,
+      color: rgb(0.11, 0.36, 0.27)
+    });
+    cursorY -= 18;
+    for (const item of glossaryItems) {
+      const defLines = wrapLines(`${item.term}: ${item.plainDefinition}`, wideMargins ? 64 : 76);
+      if (cursorY - defLines.length * lineStep < margin + 48) {
+        page = pdf.addPage([pageWidth, pageHeight]);
+        cursorY = pageHeight - margin;
+      }
+      for (const line of defLines) {
+        page.drawText(toAsciiSafe(line), {
+          x: margin,
+          y: cursorY,
+          size: 10.5,
+          font: fontRegular,
+          color: rgb(0.12, 0.14, 0.13)
+        });
+        cursorY -= lineStep - 1;
+      }
+      cursorY -= 4;
+    }
+    cursorY -= 8;
+  }
+
   if (cursorY < margin + 48) {
     page = pdf.addPage([pageWidth, pageHeight]);
     cursorY = pageHeight - margin;
