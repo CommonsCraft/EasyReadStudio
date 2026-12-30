@@ -20,9 +20,9 @@
   "productionSubpath": null,
   "supersededBy": null,
   "tasklistDetailLevel": 3,
-  "openTaskCount": 0,
+  "openTaskCount": 3,
   "completedTaskCount": 6,
-  "openReportCount": 0,
+  "openReportCount": 1,
   "gates": {
     "isGate0ScopePassed": true,
     "isGate1PlanPassed": true,
@@ -30,5 +30,5 @@
     "isStage2E2EPassed": true
   },
   "notes": "Shipped v1.0.0: Hard Words Glossary builder + exports, 5 starter booklet templates, 8-point WCAG 2.2 AA validation suite in web & CLI, bilingual mode, and offline PWA.",
-  "updatedAtUtc": "2026-12-13T13:15:00.000Z"
+  "updatedAtUtc": "2026-12-30T17:04:44.000Z"
 }
