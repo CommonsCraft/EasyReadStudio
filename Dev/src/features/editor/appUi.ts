@@ -201,6 +201,7 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
           if (action === "alt") block.altText = val;
           if (action === "sec-heading") block.secondaryHeading = val;
           if (action === "sec-body") block.secondaryBodyText = val;
+
           const report = refreshMetrics(
             action === "heading" || action === "body" || action === "alt"
           );
@@ -224,6 +225,7 @@ export function mountEasyReadStudio(root: HTMLElement, ports: AppPorts): void {
         node.addEventListener("change", (e) => {
           const file = (e.target as HTMLInputElement).files?.[0];
           if (!file) return;
+
           const reader = new FileReader();
           reader.onload = () => {
             if (typeof reader.result === "string") {

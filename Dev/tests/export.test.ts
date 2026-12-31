@@ -52,9 +52,13 @@ describe("EasyReadStudio exporters & bilingual mode", () => {
       resolvePictogram: (b) => getPictogramById(b.pictogramId),
       collectAttributions
     });
+    expect(html).toContain('<html lang="en">');
     expect(html).toContain("er-bilingual");
+    expect(html).toContain('<div class="er-copy er-copy-secondary" lang="es">');
     expect(html).toContain("Espanol &lt;ES&gt;");
     expect(html).toContain("1. Revise su cita");
+    expect(html).toContain("CommonsCraft Open Pictograms (MIT)");
+    expect(html).not.toContain("(MIT) (MIT)");
 
     const bytes = await buildAccessiblePdfBytes(doc, {
       resolvePictogram: (b) => getPictogramById(b.pictogramId),
@@ -66,5 +70,45 @@ describe("EasyReadStudio exporters & bilingual mode", () => {
     const parsedPdf = await PDFDocument.load(bytes);
     expect(parsedPdf.getPageCount()).toBeGreaterThanOrEqual(1);
     expect(collectAttributions(doc.blocks)).toContain("Local Clinic Logo (CC0)");
+  });
+
+  it("emits normalized non-English primary BCP-47 tags and prevents duplicate license suffixes", () => {
+    const doc = createDefaultDocument();
+    doc.layoutPrefs = {
+      highLegibilityFont: false,
+      widePrintMargins: false,
+      bilingualMode: true,
+      primaryLangLabel: "French",
+      secondaryLangLabel: "pt-br"
+    };
+    const html = buildAccessibleHtmlDocument(doc, {
+      resolvePictogram: (b) => getPictogramById(b.pictogramId),
+      collectAttributions
+    });
+    expect(html).toContain('<html lang="fr">');
+    expect(html).toContain('<div class="er-copy er-copy-secondary" lang="pt-BR">');
+
+    const attrs = collectAttributions(
+      [
+        {
+          id: "x1",
+          heading: "One",
+          bodyText: "Short text.",
+          pictogramId: "custom-1",
+          altText: "Icon"
+        }
+      ],
+      [
+        {
+          id: "custom-1",
+          label: "Custom",
+          category: "Test",
+          attribution: "Open Symbols (CC-BY-4.0)",
+          license: "CC-BY-4.0",
+          svgMarkup: "<svg></svg>"
+        }
+      ]
+    );
+    expect(attrs).toEqual(["Open Symbols (CC-BY-4.0)"]);
   });
 });

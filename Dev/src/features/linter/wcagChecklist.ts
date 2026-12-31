@@ -1,8 +1,9 @@
 // @module: easyreadstudio.features.linter.wcagChecklist
 // @purpose: Deterministic WCAG 2.2 AA & Easy-Read publication readiness validation checklist.
-// @depends-on: easyreadstudio.core.types, easyreadstudio.core.storage
+// @depends-on: easyreadstudio.core.language, easyreadstudio.core.types, easyreadstudio.core.storage
 // @exports: evaluateWcagChecklist, renderWcagChecklistHtml
 
+import { resolveBcp47Lang } from "../../core/language";
 import { escapeHtml } from "../../core/storage";
 import type {
   DocumentLintReport,
@@ -38,11 +39,16 @@ export function evaluateWcagChecklist(
         (!bilingualOn || Boolean(b.secondaryHeading && b.secondaryHeading.trim().length > 0))
     );
 
-  const langPass =
-    !bilingualOn ||
-    (Boolean(doc.layoutPrefs?.primaryLangLabel?.trim()) &&
-      Boolean(doc.layoutPrefs?.secondaryLangLabel?.trim()) &&
-      blocks.every((b) => Boolean(b.secondaryBodyText && b.secondaryBodyText.trim().length > 0)));
+  const primaryLabel = doc.layoutPrefs?.primaryLangLabel?.trim() || "English";
+  const secondaryLabel = doc.layoutPrefs?.secondaryLangLabel?.trim() || "Spanish";
+  const primaryCode = resolveBcp47Lang(primaryLabel);
+  const secondaryCode = resolveBcp47Lang(secondaryLabel);
+  const secondaryFilled = blocks.every((b) =>
+    Boolean(b.secondaryBodyText && b.secondaryBodyText.trim().length > 0)
+  );
+  const langPass = bilingualOn
+    ? primaryCode !== null && secondaryCode !== null && secondaryFilled
+    : primaryCode !== null;
 
   const longCount = report.findings.filter((f) => f.code === "LONG-SENTENCE").length;
   const readingPass = longCount === 0 && report.averageSentenceWords <= 14;
@@ -101,9 +107,13 @@ export function evaluateWcagChecklist(
       passed: langPass,
       detail: bilingualOn
         ? langPass
-          ? "Both language columns are labeled and filled."
-          : "Complete translated text and language labels for every section."
-        : "Single-language HTML lang='en' export configured."
+          ? `HTML lang="${primaryCode}" and bilingual lang="${secondaryCode}" emitted for all sections.`
+          : primaryCode === null || secondaryCode === null
+            ? "Enter recognized language names or BCP-47 tags (e.g. English, Spanish, es-MX) for both columns."
+            : "Complete translated text for every section."
+        : langPass
+          ? `Single-language HTML lang="${primaryCode}" export configured.`
+          : "Enter a recognized primary language name or BCP-47 tag (e.g. English, fr, pt-BR)."
     },
     {
       id: "wcag-3-1-5",

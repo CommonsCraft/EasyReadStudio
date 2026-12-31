@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # @module: easyreadstudio.cli.easyread_lint
 # @purpose: Zero-dependency cross-platform Easy-Read JSON and plain-text readability linter CLI.
-# @depends-on: argparse, json, pathlib, re, sys, dataclasses
-# @exports: split_sentences, count_words, lint_document_dict, evaluate_wcag_checklist, main
+# @depends-on: argparse, json, pathlib, re, sys, unicodedata, dataclasses
+# @exports: split_sentences, count_words, resolve_bcp47_lang, lint_document_dict, evaluate_wcag_checklist, main
 """Zero-telemetry Easy-Read CLI linter for Windows and Linux."""
 
 from __future__ import annotations
@@ -11,9 +11,100 @@ import argparse
 import json
 import re
 import sys
+import unicodedata
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
+
+BCP47_RE = re.compile(
+    r"^[a-z]{2,3}(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?$", re.IGNORECASE
+)
+LANG_HINT_RE = re.compile(
+    r"[<(]\s*([a-z]{2,3}(?:-[a-z]{4})?(?:-(?:[a-z]{2}|\d{3}))?)\s*[)>]", re.IGNORECASE
+)
+LANGUAGE_NAME_MAP: dict[str, str] = {
+    "amharic": "am",
+    "american sign language": "ase",
+    "arabic": "ar",
+    "asl": "ase",
+    "bengali": "bn",
+    "burmese": "my",
+    "cantonese": "yue",
+    "chinese": "zh",
+    "dutch": "nl",
+    "english": "en",
+    "espanol": "es",
+    "farsi": "fa",
+    "filipino": "tl",
+    "francais": "fr",
+    "french": "fr",
+    "deutsch": "de",
+    "german": "de",
+    "haitian creole": "ht",
+    "hindi": "hi",
+    "italian": "it",
+    "italiano": "it",
+    "japanese": "ja",
+    "khmer": "km",
+    "korean": "ko",
+    "kreyol": "ht",
+    "mandarin": "zh",
+    "nederlands": "nl",
+    "nepali": "ne",
+    "persian": "fa",
+    "polish": "pl",
+    "portugues": "pt",
+    "portuguese": "pt",
+    "punjabi": "pa",
+    "russian": "ru",
+    "somali": "so",
+    "spanish": "es",
+    "swahili": "sw",
+    "tagalog": "tl",
+    "turkce": "tr",
+    "turkish": "tr",
+    "ukrainian": "uk",
+    "urdu": "ur",
+    "vietnamese": "vi",
+}
+
+
+def _normalize_bcp47(raw_tag: str) -> str:
+    parts = raw_tag.strip().split("-")
+    out: list[str] = []
+    for idx, part in enumerate(parts):
+        if idx == 0:
+            out.append(part.lower())
+        elif len(part) == 4:
+            out.append(part[0].upper() + part[1:].lower())
+        elif len(part) == 2:
+            out.append(part.upper())
+        else:
+            out.append(part)
+    return "-".join(out)
+
+
+def resolve_bcp47_lang(raw_label: str) -> str | None:
+    """Resolve a language name or BCP-47 tag into a normalized BCP-47 code."""
+    trimmed = raw_label.strip()
+    if not trimmed:
+        return None
+    if BCP47_RE.match(trimmed):
+        normalized = _normalize_bcp47(trimmed)
+        return LANGUAGE_NAME_MAP.get(normalized.lower(), normalized)
+    hint_match = LANG_HINT_RE.search(trimmed)
+    if hint_match and BCP47_RE.match(hint_match.group(1)):
+        return _normalize_bcp47(hint_match.group(1))
+    stripped = re.sub(r"[<(].*?[)>]", "", trimmed)
+    stripped = re.sub(r"\s+", " ", stripped).strip()
+    ascii_norm = (
+        unicodedata.normalize("NFD", stripped)
+        .encode("ascii", "ignore")
+        .decode("ascii")
+        .lower()
+    )
+    return LANGUAGE_NAME_MAP.get(ascii_norm)
+
 
 PLAIN_WORDS: dict[str, str] = {
     "utilize": "use",
@@ -170,10 +261,18 @@ def evaluate_wcag_checklist(
         and (not bilingual or bool(str(b.get("secondaryHeading", "")).strip()))
         for b in blocks
     )
-    lang_pass = (not bilingual) or (
-        bool(str(prefs.get("primaryLangLabel", "")).strip())
-        and bool(str(prefs.get("secondaryLangLabel", "")).strip())
-        and all(bool(str(b.get("secondaryBodyText", "")).strip()) for b in blocks)
+    primary_label = str(prefs.get("primaryLangLabel", "")).strip() or "English"
+    secondary_label = str(prefs.get("secondaryLangLabel", "")).strip() or "Spanish"
+    primary_code = resolve_bcp47_lang(primary_label)
+    secondary_code = resolve_bcp47_lang(secondary_label)
+    lang_pass = (
+        (
+            primary_code is not None
+            and secondary_code is not None
+            and all(bool(str(b.get("secondaryBodyText", "")).strip()) for b in blocks)
+        )
+        if bilingual
+        else primary_code is not None
     )
     long_count = sum(1 for f in findings if f.get("code") == "LONG-SENTENCE")
     reading_pass = (

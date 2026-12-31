@@ -1,5 +1,5 @@
 // @module: easyreadstudio.tests.e2e.browser_qa
-// @purpose: Live Chrome browser E2E verification against built EasyReadStudio v0.3.0 PWA bundle on 127.0.0.1.
+// @purpose: Live Chrome browser E2E verification against built EasyReadStudio v1.0.1 PWA bundle on 127.0.0.1.
 // @depends-on: playwright-core, node:http, node:fs, node:path
 // @exports: none
 
@@ -178,6 +178,10 @@ async function main() {
     await htmlDownload.saveAs(htmlPath);
     const htmlContent = fs.readFileSync(htmlPath, "utf8");
     if (
+      !htmlContent.includes('<html lang="en">') ||
+      !htmlContent.includes('class="er-copy er-copy-secondary" lang="es"') ||
+      !htmlContent.includes("CommonsCraft Open Pictograms (MIT)") ||
+      htmlContent.includes("(MIT) (MIT)") ||
       !htmlContent.includes("autonomously by Miles") ||
       !htmlContent.includes("Atkinson Hyperlegible") ||
       !htmlContent.includes("er-bilingual") ||
@@ -186,7 +190,19 @@ async function main() {
       !htmlContent.includes("Tome una foto clara.")
     ) {
       throw new Error(
-        "Exported HTML missing AI disclosure, legibility CSS, glossary, or bilingual columns."
+        "Exported HTML missing BCP-47 lang tags, clean attribution, AI disclosure, legibility CSS, glossary, or bilingual columns."
+      );
+    }
+
+    const layoutWidths = await page.evaluate(() => {
+      const sub = document.getElementById("doc-subtitle")?.getBoundingClientRect().width || 0;
+      const tpl = document.getElementById("select-template")?.getBoundingClientRect().width || 0;
+      const overflow = document.documentElement.scrollWidth > document.documentElement.clientWidth;
+      return { sub, tpl, overflow };
+    });
+    if (layoutWidths.sub < 400 || layoutWidths.tpl < 400 || layoutWidths.overflow) {
+      throw new Error(
+        `Desktop 1280px metadata layout check failed: ${JSON.stringify(layoutWidths)}`
       );
     }
 
@@ -203,6 +219,15 @@ async function main() {
 
     const shotPath = path.join(ARTIFACT_DIR, "easyread_qa.png");
     await page.screenshot({ path: shotPath, fullPage: false });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(150);
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    if (mobileOverflow) {
+      throw new Error("Horizontal overflow detected at 390x844 mobile viewport.");
+    }
 
     if (consoleErrors.length > 0 || pageErrors.length > 0) {
       throw new Error(

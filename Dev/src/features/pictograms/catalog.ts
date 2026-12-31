@@ -5,7 +5,7 @@
 
 import type { EasyReadBlock, PictogramItem } from "../../core/types";
 
-const BASE_ATTR = "CommonsCraft Open Pictograms (MIT)";
+const BASE_ATTR = "CommonsCraft Open Pictograms";
 
 export const BUILTIN_PICTOGRAMS: readonly PictogramItem[] = [
   {
@@ -137,7 +137,10 @@ export function collectAttributions(
       seen.add(block.customAttribution?.trim() || "Custom user-supplied image");
     } else {
       const pic = getPictogramById(block.pictogramId, extra);
-      seen.add(`${pic.attribution} (${pic.license})`);
+      const attr = pic.attribution.trim();
+      const suffix = `(${pic.license.trim()})`;
+      const hasLicense = attr.toLowerCase().includes(suffix.toLowerCase());
+      seen.add(hasLicense ? attr : `${attr} ${suffix}`);
     }
   }
   return Array.from(seen);

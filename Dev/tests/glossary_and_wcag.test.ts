@@ -77,4 +77,31 @@ describe("EasyReadStudio v1.0.0 templates, glossary & WCAG 2.2 AA suite", () => 
     });
     expect(withGlossaryPdf.byteLength).toBeGreaterThan(withoutGlossaryPdf.byteLength);
   });
+
+  it("fails WCAG 3.1.2 when a bilingual language label has no recognized BCP-47 code", () => {
+    const doc = sanitizeDocument({
+      title: "Bilingual Test Guide",
+      layoutPrefs: {
+        highLegibilityFont: false,
+        widePrintMargins: false,
+        bilingualMode: true,
+        primaryLangLabel: "English",
+        secondaryLangLabel: "UnknownDialectic"
+      },
+      blocks: [
+        {
+          id: "b1",
+          heading: "1. Hello",
+          bodyText: "Say hello.",
+          secondaryHeading: "1. Hola",
+          secondaryBodyText: "Di hola.",
+          altText: "Info icon"
+        }
+      ]
+    });
+    const lint = lintDocument(doc);
+    const wcag = evaluateWcagChecklist(doc, lint);
+    expect(wcag.readyForPublish).toBe(false);
+    expect(wcag.items.find((i) => i.id === "wcag-3-1-1")?.passed).toBe(false);
+  });
 });

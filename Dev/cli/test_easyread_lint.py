@@ -85,6 +85,42 @@ class EasyReadCliTests(unittest.TestCase):
             code = main([str(target), "--wcag", "--strict"])
             self.assertEqual(code, 0)
 
+    def test_bilingual_bcp47_validation(self) -> None:
+        valid_doc = {
+            "title": "Bilingual Notice",
+            "layoutPrefs": {
+                "bilingualMode": True,
+                "primaryLangLabel": "English",
+                "secondaryLangLabel": "Spanish (es-MX)",
+            },
+            "blocks": [
+                {
+                    "id": "b1",
+                    "heading": "1. Hello",
+                    "bodyText": "Arrive early.",
+                    "secondaryHeading": "1. Hola",
+                    "secondaryBodyText": "Llegue temprano.",
+                    "altText": "Clock icon",
+                }
+            ],
+        }
+        report_ok = lint_document_dict(valid_doc)
+        self.assertTrue(
+            evaluate_wcag_checklist(valid_doc, report_ok)["readyForPublish"]
+        )
+
+        bad_doc = dict(valid_doc)
+        bad_doc["layoutPrefs"] = {
+            "bilingualMode": True,
+            "primaryLangLabel": "English",
+            "secondaryLangLabel": "UnknownLabel",
+        }
+        report_bad = lint_document_dict(bad_doc)
+        wcag_bad = evaluate_wcag_checklist(bad_doc, report_bad)
+        self.assertFalse(wcag_bad["readyForPublish"])
+        lang_item = next(i for i in wcag_bad["items"] if i["id"] == "wcag-3-1-1")
+        self.assertFalse(lang_item["passed"])
+
 
 if __name__ == "__main__":
     unittest.main()

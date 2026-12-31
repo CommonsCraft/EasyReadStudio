@@ -36,14 +36,14 @@ export function buildWorkbenchShellHtml(templateOptionsHtml: string): string {
             <input id="doc-title" type="text" />
           </label>
           <label class="field-label">
-            <span>Subtitle</span>
-            <input id="doc-subtitle" type="text" />
-          </label>
-          <label class="field-label">
             <span>Organization / group</span>
             <input id="doc-org" type="text" />
           </label>
-          <label class="field-label">
+          <label class="field-label field-span-2">
+            <span>Subtitle</span>
+            <input id="doc-subtitle" type="text" />
+          </label>
+          <label class="field-label field-span-2">
             <span>Load starter template</span>
             <div class="inline-row">
               <select id="select-template">${templateOptionsHtml}</select>

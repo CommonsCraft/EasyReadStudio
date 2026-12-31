@@ -4,6 +4,14 @@ All notable changes to EasyReadStudio are documented in this file.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-31
+
+### Fixed
+- **WCAG 2.2 SC 3.1.1 / 3.1.2 Language Tags (`QA-01`):** Added `resolveBcp47Lang()` (`language.ts` and Python CLI parity) to emit normalized BCP-47 `lang` attributes on `<html lang="...">` and `.er-copy-secondary[lang="..."]` in exported booklets, and aligned the WCAG checklist so unrecognized language labels fail validation.
+- **Desktop Metadata Grid & Bilingual Alignment (`QA-02`):** Widened `Subtitle` and `Load starter template` to span both desktop columns so labels stop clipping at 1280px, and bottom-aligned side-by-side bilingual textareas.
+- **Duplicate License Attribution (`QA-03`):** Removed redundant `(MIT)` from `BASE_ATTR` and guarded `collectAttributions()` against repeating a license suffix already present in custom pack credits.
+- **Code Style Hygiene:** Added logical blank lines in `appUi.ts` and `htmlExport.ts` to clear `STY-013` warnings.
+
 ## [1.0.0] - 2026-12-13
 
 ### Added

@@ -141,8 +141,12 @@ h1 {
 
 .meta-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.9rem;
+}
+
+.field-span-2 {
+  grid-column: span 2;
 }
 
 .field-label {
@@ -169,6 +173,17 @@ h1 {
 .inline-row {
   display: flex;
   gap: 0.4rem;
+  align-items: center;
+}
+
+.inline-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.inline-row .btn {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .pref-row {
@@ -199,6 +214,14 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 0.7rem;
+}
+
+.bilingual-grid .lang-col > .field-label:last-child {
+  flex: 1;
+}
+
+.bilingual-grid .lang-col > .field-label:last-child textarea {
+  margin-top: auto;
 }
 
 .lang-col-label {
@@ -406,9 +429,14 @@ h1 {
 }
 
 @media (max-width: 720px) {
+  .meta-grid,
   .block-card,
   .bilingual-grid,
   .glossary-row {
     grid-template-columns: 1fr;
+  }
+
+  .field-span-2 {
+    grid-column: span 1;
   }
 }
